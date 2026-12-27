@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>StreamRecorder</AssemblyName>
+    <RootNamespace>StreamRecorder.App</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StreamRecorder.Core\StreamRecorder.Core.csproj" />
+    <ProjectReference Include="..\StreamRecorder.Engine\StreamRecorder.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- shown in the app only (Services\AppVersion.cs); the User-Agent keeps the plain version -->
+    <AssemblyMetadata Include="DevBuild" Value="$(DevBuild)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-rec.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+  </ItemGroup>
+</Project>

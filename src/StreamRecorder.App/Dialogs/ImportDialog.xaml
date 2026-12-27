@@ -1,0 +1,24 @@
+﻿<UserControl x:Class="StreamRecorder.App.Dialogs.ImportDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:StreamRecorder.App.Controls">
+    <StackPanel>
+        <TextBlock Text="Pick a .txt file or paste your list. One stream per line: the name, then the link."
+                   Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
+
+        <Button Style="{StaticResource TileButton}" Content="Choose a .txt file" c:Ui.Icon="{StaticResource IconImport}"
+                HorizontalAlignment="Left" Margin="0,14,0,0" Click="Choose_Click"/>
+
+        <TextBox x:Name="PasteBox" AcceptsReturn="True" TextWrapping="NoWrap" Height="190" Margin="0,12,0,0"
+                 VerticalContentAlignment="Top" Padding="12,8" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 c:Ui.Placeholder="Or paste the list here, for example:&#10;Moonwave   https://stream.vrcdn.live/live/moonwave.live.ts"
+                 TextChanged="PasteBox_TextChanged" AutomationProperties.Name="Links to import"/>
+
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="2,10,0,0" Visibility="Collapsed"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Style="{StaticResource GhostButton}" Content="Cancel" MinWidth="90" Click="Cancel_Click"/>
+            <Button x:Name="ImportButton" Style="{StaticResource LitButton}" Content="Import" MinWidth="110" Margin="10,0,0,0" IsEnabled="False" Click="Import_Click"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,16 @@
+bin/
+obj/
+dist/
+tools/
+TestResults/
+*.user
+.vs/
+
+# private: never publish
+/docs/
+/data/
+/logs/
+/Recordings/
+/*LINKs*.txt
+/MainWindow.xaml.cs
+*.log

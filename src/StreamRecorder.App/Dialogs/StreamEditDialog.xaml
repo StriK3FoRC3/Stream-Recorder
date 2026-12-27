@@ -1,0 +1,141 @@
+<UserControl x:Class="StreamRecorder.App.Dialogs.StreamEditDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:StreamRecorder.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="Margin" Value="2,0,0,6"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Picture: round preview (initials when there is none), choose / remove. Nothing is written until Save. -->
+        <TextBlock Text="Picture" Style="{StaticResource FieldLabel}"/>
+        <StackPanel Orientation="Horizontal">
+            <Grid Width="56" Height="56" AutomationProperties.Name="Picture preview">
+                <Ellipse Fill="{DynamicResource AccentTileBrush}"/>
+                <TextBlock Text="{Binding Initials}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasPicture}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Ellipse RenderOptions.BitmapScalingMode="HighQuality">
+                    <Ellipse.Fill><ImageBrush ImageSource="{Binding PreviewImage}" Stretch="UniformToFill"/></Ellipse.Fill>
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasPicture}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+            </Grid>
+            <Button Style="{StaticResource GhostButton}" Content="Choose picture…" VerticalAlignment="Center" Margin="14,0,0,0" Click="Choose_Click"/>
+            <Button Content="Remove" VerticalAlignment="Center" Margin="8,0,0,0" Click="RemovePicture_Click">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasPicture}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+        <TextBlock Text="{Binding SharedHint}" Style="{StaticResource HintText}" Margin="2,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding PictureError}" Foreground="{StaticResource WarningBrush}" FontSize="{StaticResource FontSecondary}" TextWrapping="Wrap" Margin="2,6,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding PictureError}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="2,16,0,6"/>
+        <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"
+                 c:Ui.Placeholder="DJ or channel name (optional, taken from the link)" AutomationProperties.Name="Name"/>
+
+        <TextBlock Text="Link" Style="{StaticResource FieldLabel}" Margin="2,16,0,6"/>
+        <TextBox x:Name="UrlBox" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000"
+                 c:Ui.Placeholder="https://…  or  rtsp://…" AutomationProperties.Name="Link"/>
+        <TextBlock Text="VRCDN, Twitch, YouTube and Kick links, or any direct stream URL" Style="{StaticResource HintText}" Margin="2,6,0,0" TextWrapping="Wrap"/>
+
+        <!-- Detected type or the reason the link is refused -->
+        <Grid Margin="0,8,0,0" MinHeight="22">
+            <StackPanel Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding LinkValid}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <c:Icon Data="{StaticResource IconCheck}" Size="16" Foreground="{StaticResource OkTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding TypeLine}" Foreground="{StaticResource OkTextBrush}" FontSize="{StaticResource FontSecondary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding LinkError}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <c:Icon Data="{StaticResource IconWarning}" Size="16" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding LinkError}" Foreground="{StaticResource WarningBrush}" FontSize="{StaticResource FontSecondary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Recorder" Style="{StaticResource FieldLabel}" Margin="2,16,0,6"/>
+        <ListBox Style="{StaticResource Segmented}" SelectedIndex="{Binding RecorderIndex, Mode=TwoWay}" HorizontalAlignment="Left" AutomationProperties.Name="Recorder">
+            <ListBoxItem Content="Auto"/><ListBoxItem Content="FFmpeg"/><ListBoxItem Content="Streamlink"/>
+        </ListBox>
+        <TextBlock Text="Kick needs a Chromium-based browser installed. YouTube sometimes asks to confirm you are not a bot; that shows up as the stream's status text."
+                   Style="{StaticResource HintText}" Margin="2,8,0,0" TextWrapping="Wrap"/>
+
+        <!-- A settings row: lit like OVR's switch tiles while the switch is on -->
+        <c:SettingRow Label="Record automatically when live" Margin="0,16,0,6">
+            <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoRecord, Mode=TwoWay}" AutomationProperties.Name="Auto-record"/>
+        </c:SettingRow>
+
+        <!-- Short recordings: Default follows Settings; On / Off and an own limit are for this stream only -->
+        <TextBlock Text="Remove short recordings" Style="{StaticResource FieldLabel}" Margin="2,10,0,6"/>
+        <ListBox Style="{StaticResource Segmented}" SelectedIndex="{Binding ShortModeIndex, Mode=TwoWay}" HorizontalAlignment="Left" AutomationProperties.Name="Remove short recordings of this stream">
+            <ListBoxItem Content="Default"/><ListBoxItem Content="On"/><ListBoxItem Content="Off"/>
+        </ListBox>
+        <TextBlock Text="Default follows Settings. Recordings are checked when they are finished." Style="{StaticResource HintText}" Margin="2,8,0,0" TextWrapping="Wrap"/>
+        <c:SettingRow Label="Own limit for this stream" Margin="0,8,0,6">
+            <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding OwnShortMinutes, Mode=TwoWay}" AutomationProperties.Name="Own limit for this stream"/>
+        </c:SettingRow>
+        <c:SettingRow Label="Shorter than" IsEnabled="{Binding OwnShortMinutes}">
+            <c:Stepper Value="{Binding ShortMinutes, Mode=TwoWay}" Minimum="1" Maximum="600" Step="1" Suffix=" min" AutomationProperties.Name="Remove this stream's recordings shorter than, in minutes"/>
+        </c:SettingRow>
+
+        <!-- Refusal from the engine, for example a link that is already in the list -->
+        <TextBlock Text="{Binding ServerError}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="2,12,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ServerError}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Style="{StaticResource GhostButton}" Content="Cancel" MinWidth="90" Click="Cancel_Click"/>
+            <Button x:Name="SaveButton" Style="{StaticResource LitButton}" Content="{Binding SaveText}" MinWidth="110" Margin="10,0,0,0"
+                    IsEnabled="{Binding CanSave}" Click="Save_Click"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

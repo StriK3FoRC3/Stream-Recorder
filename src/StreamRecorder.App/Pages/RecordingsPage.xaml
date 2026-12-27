@@ -1,0 +1,135 @@
+<UserControl x:Class="StreamRecorder.App.Pages.RecordingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:StreamRecorder.App.Controls"
+             xmlns:vm="clr-namespace:StreamRecorder.App.ViewModels">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <ContextMenu x:Key="RowMenu" Opened="RowMenu_Opened">
+            <MenuItem Tag="Repair" Header="Repair" c:Ui.Icon="{StaticResource IconRefresh}" Click="Repair_Click"/>
+            <MenuItem Tag="CutSilence" Header="Cut silence" c:Ui.Icon="{StaticResource IconScissors}" Click="CutSilence_Click"
+                      ToolTip="Cut the silent parts out of this recording with the Silence settings"/>
+            <MenuItem Tag="Remove" Header="Remove from list" c:Ui.Icon="{StaticResource IconClose}" Click="RemoveFromList_Click"/>
+            <Separator/>
+            <MenuItem Tag="Delete" Header="Delete file" c:Ui.Icon="{StaticResource IconTrash}" Foreground="{StaticResource RecTextBrush}" Click="DeleteFile_Click"/>
+        </ContextMenu>
+
+        <Style x:Key="RecordingRow" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Padding" Value="14,0,8,0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding FileName}"/>
+            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
+        </Style>
+
+        <DataTemplate x:Key="RecordingRowTemplate" DataType="{x:Type vm:RecordingRowViewModel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="150"/>
+                    <ColumnDefinition Width="158"/>
+                    <ColumnDefinition Width="42"/>
+                    <ColumnDefinition Width="42"/>
+                    <ColumnDefinition Width="34"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding FileName}" ToolTip="{Binding InfoTooltip}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold"
+                               Foreground="{StaticResource HeadingBrush}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding InfoText}" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                </StackPanel>
+
+                <c:StatusChip Grid.Column="1" HorizontalAlignment="Left" Kind="{Binding ChipKind}" Pulse="{Binding ChipPulse}" Content="{Binding ChipText}"
+                              ToolTip="{Binding ChipTooltip}" Visibility="{Binding ShowChip, Converter={StaticResource BoolToVis}}"/>
+
+                <Button Grid.Column="2" Style="{StaticResource RoundButton}" HorizontalAlignment="Left" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}" IsEnabled="{Binding CanPlay}" ToolTip="Play" AutomationProperties.Name="Play">
+                    <c:Icon Data="{StaticResource IconPlay}" Size="16" Filled="True"/>
+                </Button>
+                <Button Grid.Column="3" Style="{StaticResource RoundButton}" HorizontalAlignment="Left" Command="{Binding DataContext.ShowInFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}" ToolTip="Show in folder" AutomationProperties.Name="Show in folder">
+                    <c:Icon Data="{StaticResource IconFolder}" Size="17"/>
+                </Button>
+                <Button Grid.Column="4" Style="{StaticResource RoundButton}" ToolTip="More" AutomationProperties.Name="More" Click="More_Click">
+                    <c:Icon Data="{StaticResource IconMore}" Size="18"/>
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+        <!-- Title row -->
+        <Grid Margin="4,0,4,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MaxWidth="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Text="Recordings" Style="{StaticResource PageTitleText}"/>
+                <!-- the summary, or for a few seconds the answer of "Find recordings" -->
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding ShowSummary, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock Text="{Binding FindResult}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding HasFindResult, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Find recordings result"/>
+            </StackPanel>
+            <!-- right-aligned group; the search box gives way (90 to 200) so the buttons never cover the title at the minimum window width -->
+            <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="90" MaxWidth="200"/>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search recordings"
+                         Height="36" Margin="0,0,10,0" AutomationProperties.Name="Search recordings"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding DjOptions}" SelectedItem="{Binding SelectedDj}" Width="150" Margin="0,0,10,0"
+                          AutomationProperties.Name="Filter by DJ" ToolTip="Show one DJ only"/>
+                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Remove missing" c:Ui.Icon="{StaticResource IconClose}" Command="{Binding RemoveMissingCommand}"
+                        Margin="0,0,10,0" ToolTip="Remove the entries whose file is missing from the list. No files are deleted."
+                        Visibility="{Binding HasMissing, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Remove missing"/>
+                <Button Grid.Column="3" Style="{StaticResource GhostButton}" Content="Find recordings" c:Ui.Icon="{StaticResource IconSearch}" Command="{Binding FindRecordingsCommand}"
+                        Margin="0,0,10,0" ToolTip="Adds recordings from the recordings folder that are not in this list" AutomationProperties.Name="Find recordings"/>
+                <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="Open folder" c:Ui.Icon="{StaticResource IconFolder}" Command="{Binding OpenFolderCommand}"/>
+            </Grid>
+        </Grid>
+
+        <!-- The list -->
+        <c:Card Grid.Row="1" Title="{Binding CardTitle}" Icon="{StaticResource IconFolder}" Visibility="{Binding ShowList, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+                <!-- Selection actions (2 or more rows selected) -->
+                <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="14,6" Margin="0,0,0,8"
+                        Visibility="{Binding ShowSelectionBar, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" Foreground="{StaticResource HeadingBrush}" VerticalAlignment="Center"
+                                   AutomationProperties.Name="Selection count"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Style="{StaticResource DangerButton}" Content="Delete files" c:Ui.Icon="{StaticResource IconTrash}" Command="{Binding DeleteSelectedCommand}"
+                                    Margin="0,0,8,0" AutomationProperties.Name="Delete selected files"/>
+                            <Button Style="{StaticResource GhostButton}" Content="Remove from list" c:Ui.Icon="{StaticResource IconClose}" Command="{Binding RemoveSelectedFromListCommand}"
+                                    Margin="0,0,8,0" AutomationProperties.Name="Remove selected from list"/>
+                            <Button Style="{StaticResource GhostButton}" Content="Clear" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear selection"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <ListBox x:Name="List" Grid.Row="1" Style="{StaticResource RowList}" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RecordingRowTemplate}"
+                         ItemContainerStyle="{StaticResource RecordingRow}" SelectionMode="Extended" AutomationProperties.Name="Recordings"
+                         SelectionChanged="List_SelectionChanged" KeyDown="List_KeyDown"/>
+                <TextBlock Grid.Row="1" Text="No recordings match." Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                           Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}"/>
+            </Grid>
+        </c:Card>
+
+        <!-- Empty state -->
+        <Grid Grid.Row="1" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <Rectangle Stroke="{StaticResource DashedEdgeBrush}" StrokeThickness="2" StrokeDashArray="4 4" RadiusX="18" RadiusY="18"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource AccentTileBrush}" HorizontalAlignment="Center">
+                    <c:Icon Data="{StaticResource IconPlay}" Size="30" Filled="True" Foreground="{DynamicResource AccentBrightBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="No recordings yet." Style="{StaticResource CardTitleText}" Margin="0,18,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="They show up here as soon as a stream was recorded." Style="{StaticResource HintText}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="Moved recordings into the folder yourself? Use Find recordings above." Style="{StaticResource HintText}" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

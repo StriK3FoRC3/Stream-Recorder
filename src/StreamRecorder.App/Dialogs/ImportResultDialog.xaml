@@ -1,0 +1,26 @@
+<UserControl x:Class="StreamRecorder.App.Dialogs.ImportResultDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock x:Name="Summary" Foreground="{StaticResource HeadingBrush}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+
+        <StackPanel x:Name="SkippedPanel" Margin="0,16,0,0">
+            <TextBlock Text="Skipped lines (no link found)" Style="{StaticResource SecondaryText}" Margin="2,0,0,6"/>
+            <Border Style="{StaticResource RowTile}" Padding="12,8">
+                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="SkippedList" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource SmallText}" Margin="0,2" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="OkButton" Style="{StaticResource LitButton}" Content="OK" MinWidth="110" Click="Ok_Click"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

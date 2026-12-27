@@ -1,0 +1,17 @@
+{
+  "plugin": "twitch",
+  "metadata": {
+    "id": "REDACTED",
+    "author": "REDACTED",
+    "category": "Music",
+    "title": "Friday night set"
+  },
+  "streams": {
+    "audio_only": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" },
+    "360p": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" },
+    "720p60": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" },
+    "1080p60": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" },
+    "worst": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" },
+    "best": { "type": "hls", "url": "REDACTED", "headers": null, "master": "REDACTED" }
+  }
+}

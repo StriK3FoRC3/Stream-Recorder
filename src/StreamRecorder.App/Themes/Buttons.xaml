@@ -1,0 +1,408 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:StreamRecorder.App.Controls">
+  <!-- Generated once from a small script; edit freely. Hover = white overlay 7 % (100 ms), press = scale 0.97 (90 ms). -->
+  <Style x:Key="LitButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Border x:Name="Face" Background="{DynamicResource LitBrush}" CornerRadius="18"/>
+          <c:LitFace x:Name="Lit" Radius="18" RerollOnClick="True"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="18" Opacity="0" IsHitTestVisible="False"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <c:Icon Data="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="18" Gap="8" VerticalAlignment="Center"/>
+            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+            <Setter TargetName="Lit" Property="Visibility" Value="Collapsed"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource LitTextBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+  <Style x:Key="DangerButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <c:SoftGlow x:Name="Glow" Radius="18" Reach="10" Peak="0.40" Color="{StaticResource RecColor}"/>
+          <Border x:Name="Face" Background="{StaticResource RecBrush}" CornerRadius="18"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="18" Opacity="0" IsHitTestVisible="False"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <c:Icon Data="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="18" Gap="8" VerticalAlignment="Center"/>
+            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+  <Style x:Key="FlatButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <ContentPresenter x:Name="Face" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="13" Opacity="0" IsHitTestVisible="False"/>
+          
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+  <Style x:Key="GhostButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Rectangle x:Name="Face" Stroke="{StaticResource DashedEdgeBrush}" StrokeThickness="1.5" StrokeDashArray="3 3" RadiusX="12" RadiusY="12"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <c:Icon Data="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="18" Gap="8" VerticalAlignment="Center"/>
+            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+  <Style x:Key="TileButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Border x:Name="Face" Background="{StaticResource TileBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="12"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <c:Icon Data="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="18" Gap="8" VerticalAlignment="Center"/>
+            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="40"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+  <Style x:Key="RoundButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Ellipse x:Name="Face" Fill="{TemplateBinding Background}"/>
+          <Ellipse x:Name="Hover" Fill="{StaticResource HoverBrush}" Opacity="0" IsHitTestVisible="False"/>
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="{StaticResource KnobBrush}"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+    <Setter Property="Width" Value="34"/>
+  </Style>
+  <Style x:Key="RecButton" TargetType="Button" BasedOn="{StaticResource RoundButton}">
+    <Setter Property="Foreground" Value="{StaticResource RecBrush}"/>
+  </Style>
+  <Style x:Key="WindowButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Ellipse x:Name="Face" Fill="{TemplateBinding Background}"/>
+          <Ellipse x:Name="Hover" Fill="{StaticResource HoverBrush}" Opacity="0" IsHitTestVisible="False"/>
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="{StaticResource TileBrush}"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+    <Setter Property="Width" Value="32"/>
+  </Style>
+  <Style x:Key="WindowCloseButton" TargetType="Button">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Ellipse x:Name="Face" Fill="{TemplateBinding Background}"/>
+          <Ellipse x:Name="Hover" Fill="#99FF414C" Opacity="0" IsHitTestVisible="False"/>
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="{StaticResource TileBrush}"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+    <Setter Property="Width" Value="32"/>
+  </Style>
+  <Style x:Key="StepperButton" TargetType="RepeatButton">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="RepeatButton">
+        <!-- OVR RoundButton: 44 px knob disc in a 50 px hit square (here 30 in 36). Two black shadow discs, the knob fill, a 1 px top rim, white glyph. -->
+        <Grid x:Name="Root" Background="Transparent">
+          <Grid x:Name="Disc" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+            <Ellipse x:Name="ShadowWide" Fill="{StaticResource DiscShadowWideBrush}" Margin="-1,1,-1,-2"/>
+            <Ellipse x:Name="Shadow" Fill="{StaticResource DiscShadowBrush}" Margin="0,1,0,-1"/>
+            <Ellipse x:Name="Face" Fill="{TemplateBinding Background}"/>
+            <Ellipse x:Name="Rim" Stroke="{StaticResource RoundRimBrush}" StrokeThickness="1" Margin="0.5"/>
+            <Ellipse x:Name="Hover" Fill="{StaticResource OvrHoverFillBrush}" Stroke="{DynamicResource AccentBrightBrush}" StrokeThickness="2" Margin="1" Opacity="0" IsHitTestVisible="False"/>
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <!-- Press: OVR squeezes a small button by 10 % (DashboardPressBob.SqueezeFor: min(0.10, 12 / longest side)). -->
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.90" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.90" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <!-- Unavailable (at the minimum or maximum): KnobUnavailable fill, Faint glyph, no rim, no hover. -->
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Face" Property="Fill" Value="{StaticResource KnobUnavailableBrush}"/>
+            <Setter TargetName="Rim" Property="Visibility" Value="Collapsed"/>
+            <Setter TargetName="Hover" Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{StaticResource FaintBrush}"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="{StaticResource KnobBrush}"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+    <Setter Property="Width" Value="36"/>
+    <Setter Property="Focusable" Value="False"/>
+  </Style>
+  <Style x:Key="TabPill" TargetType="RadioButton">
+    <Setter Property="Template">
+      <Setter.Value>
+      <ControlTemplate TargetType="RadioButton">
+        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Border x:Name="Face" Background="{StaticResource TileBrush}" CornerRadius="18"/>
+          <c:LitFace x:Name="Lit" Radius="18" Visibility="Collapsed"/>
+          <Border x:Name="Hover" Background="{StaticResource HoverBrush}" CornerRadius="18" Opacity="0" IsHitTestVisible="False"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <c:Icon Data="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Size="18" Gap="8" VerticalAlignment="Center"/>
+            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.100"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.090"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.090"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+          </Trigger>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="Face" Property="Background" Value="{DynamicResource LitBrush}"/>
+            <Setter TargetName="Lit" Property="Visibility" Value="Visible"/>
+            <Setter Property="Foreground" Value="{DynamicResource LitTextBrush}"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource FontControl}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="20,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Background" Value="{StaticResource TileBrush}"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
+</ResourceDictionary>

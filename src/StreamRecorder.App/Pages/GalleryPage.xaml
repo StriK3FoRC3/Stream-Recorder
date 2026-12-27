@@ -1,0 +1,346 @@
+<UserControl x:Class="StreamRecorder.App.Pages.GalleryPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:StreamRecorder.App.Controls">
+    <UserControl.Resources>
+        <ContextMenu x:Key="RowMenu">
+            <MenuItem Header="Check now" c:Ui.Icon="{StaticResource IconRefresh}"/>
+            <MenuItem Header="Edit" c:Ui.Icon="{StaticResource IconPencil}"/>
+            <MenuItem Header="Open folder" c:Ui.Icon="{StaticResource IconFolder}"/>
+            <MenuItem Header="Copy link" c:Ui.Icon="{StaticResource IconCopy}"/>
+            <Separator/>
+            <MenuItem Header="Remove" c:Ui.Icon="{StaticResource IconTrash}" Foreground="{StaticResource RecTextBrush}"/>
+        </ContextMenu>
+
+        <Style x:Key="RowLabel" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowValue" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+        <!-- Title row, like the reference -->
+        <Grid Margin="4,0,4,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Gallery" Style="{StaticResource PageTitleText}"/>
+                <TextBlock Text="Every control in every state. Used to judge the theme." Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource LitButton}" Content="Add stream" c:Ui.Icon="{StaticResource IconPlus}" Margin="0,0,10,0"/>
+                <Button Style="{StaticResource GhostButton}" Content="Import" c:Ui.Icon="{StaticResource IconImport}" Margin="0,0,16,0"/>
+                <CheckBox Style="{StaticResource BannerToggle}" Content="Auto-record" IsChecked="True" AutomationProperties.Name="Auto-record"/>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+                <!-- Left column -->
+                <StackPanel>
+                    <c:Card Title="Buttons" Icon="{StaticResource IconPlay}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <Button Style="{StaticResource LitButton}" Content="Add stream" c:Ui.Icon="{StaticResource IconPlus}" Margin="0,0,10,10"/>
+                                <Button Style="{StaticResource LitButton}" Content="Disabled" IsEnabled="False" Margin="0,0,10,10"/>
+                                <Button Style="{StaticResource DangerButton}" Content="Remove" c:Ui.Icon="{StaticResource IconTrash}" Margin="0,0,10,10" Click="Danger_Click"/>
+                                <Button Style="{StaticResource GhostButton}" Content="Reset play space" c:Ui.Icon="{StaticResource IconRefresh}" Margin="0,0,10,10"/>
+                                <Button Style="{StaticResource TileButton}" Content="Settings" c:Ui.Icon="{StaticResource IconGear}" Margin="0,0,10,10"/>
+                                <Button Style="{StaticResource TileButton}" Content="Disabled" IsEnabled="False" Margin="0,0,10,10"/>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <Button Style="{StaticResource RoundButton}" Margin="0,0,10,0" ToolTip="Play" AutomationProperties.Name="Play">
+                                    <c:Icon Data="{StaticResource IconPlay}" Size="17" Filled="True"/>
+                                </Button>
+                                <Button Style="{StaticResource RecButton}" Margin="0,0,10,0" ToolTip="Record" AutomationProperties.Name="Record">
+                                    <c:Icon Data="{StaticResource IconRecord}" Size="20" Filled="True"/>
+                                </Button>
+                                <Button Style="{StaticResource RecButton}" Margin="0,0,10,0" ToolTip="Stop" AutomationProperties.Name="Stop">
+                                    <c:Icon Data="{StaticResource IconStop}" Size="17" Filled="True"/>
+                                </Button>
+                                <Button Style="{StaticResource RoundButton}" Margin="0,0,10,0" ToolTip="Show in folder" AutomationProperties.Name="Show in folder">
+                                    <c:Icon Data="{StaticResource IconFolder}" Size="17"/>
+                                </Button>
+                                <Button Style="{StaticResource RoundButton}" Margin="0,0,10,0" ToolTip="More" AutomationProperties.Name="More" Click="More_Click">
+                                    <c:Icon Data="{StaticResource IconMore}" Size="18"/>
+                                </Button>
+                                <Button Style="{StaticResource RoundButton}" Margin="0,0,10,0" ToolTip="Delete" AutomationProperties.Name="Delete">
+                                    <c:Icon Data="{StaticResource IconTrash}" Size="17"/>
+                                </Button>
+                                <Button Style="{StaticResource RoundButton}" Margin="0,0,10,0" IsEnabled="False" AutomationProperties.Name="Disabled">
+                                    <c:Icon Data="{StaticResource IconCopy}" Size="17"/>
+                                </Button>
+                                <Button Style="{StaticResource WindowButton}" Margin="0,0,10,0" AutomationProperties.Name="Window button">
+                                    <c:Icon Data="{StaticResource IconMaximize}" Size="16"/>
+                                </Button>
+                                <Button Style="{StaticResource WindowCloseButton}" AutomationProperties.Name="Close button">
+                                    <c:Icon Data="{StaticResource IconClose}" Size="16"/>
+                                </Button>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <RadioButton Style="{StaticResource TabPill}" GroupName="GalleryTabs" Content="Streams" c:Ui.Icon="{StaticResource IconBroadcast}" IsChecked="True" Margin="0,0,8,0"/>
+                                <RadioButton Style="{StaticResource TabPill}" GroupName="GalleryTabs" Content="Recordings" c:Ui.Icon="{StaticResource IconRecord}" Margin="0,0,8,0"/>
+                                <RadioButton Style="{StaticResource TabPill}" GroupName="GalleryTabs" Content="Activity" c:Ui.Icon="{StaticResource IconList}" Margin="0,0,8,0"/>
+                            </WrapPanel>
+                            <!-- Lit pattern darkened toward the card colour, as in the listen-along bar -->
+                            <Border Height="40" Margin="0,12,0,0" CornerRadius="14" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1">
+                                <Grid>
+                                    <c:LitFace Radius="13" Dim="0.58" DimColor="{StaticResource CardColor}" HasGlow="False" HasEdge="False"/>
+                                    <TextBlock Text="Lit pattern, darkened" Margin="14,0" VerticalAlignment="Center" Foreground="{StaticResource HeadingBrush}" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Status chips" Icon="{StaticResource IconInfo}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,8">
+                                <c:StatusChip Kind="Neutral" Content="Offline" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Ok" Content="Live" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Rec" Pulse="True" Content="REC 01:23:45" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Pending" Content="Starting…" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Pending" Pulse="True" Content="Checking…" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Warning" ShowDot="False" Content="Disk almost full" Margin="0,0,8,8"/>
+                                <c:StatusChip Kind="Neutral" ShowDot="False" Content="File missing" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <c:StatusChip Kind="Ok" Content="Watching 10 streams" Margin="0,0,8,0"/>
+                                <c:StatusChip Kind="Neutral" Content="Auto-record is off" Margin="0,0,8,0"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Text styles" Icon="{StaticResource IconPencil}">
+                        <StackPanel>
+                            <TextBlock Text="App title 20 bold" Style="{StaticResource AppTitleText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Page title 20 semibold" Style="{StaticResource PageTitleText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Card title 17 semibold" Style="{StaticResource CardTitleText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Body text 15, used for controls and labels" Style="{StaticResource BodyText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Secondary text 13.5 for second lines" Style="{StaticResource SecondaryText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Hint text 13.5 muted, for hints under controls" Style="{StaticResource HintText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Small text 12 muted" Style="{StaticResource SmallText}" Margin="0,0,0,6"/>
+                            <TextBlock Text="1920 x 1080 value 16 bold" Style="{StaticResource ValueText}"/>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Icons" Icon="{StaticResource IconInfo}" Margin="0,12,0,0">
+                        <WrapPanel>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Broadcast">
+                                    <c:Icon Data="{StaticResource IconBroadcast}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Record">
+                                    <c:Icon Data="{StaticResource IconRecord}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Stop">
+                                    <c:Icon Data="{StaticResource IconStop}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Play">
+                                    <c:Icon Data="{StaticResource IconPlay}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Folder">
+                                    <c:Icon Data="{StaticResource IconFolder}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Trash">
+                                    <c:Icon Data="{StaticResource IconTrash}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Plus">
+                                    <c:Icon Data="{StaticResource IconPlus}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Gear">
+                                    <c:Icon Data="{StaticResource IconGear}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Search">
+                                    <c:Icon Data="{StaticResource IconSearch}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Import">
+                                    <c:Icon Data="{StaticResource IconImport}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Export">
+                                    <c:Icon Data="{StaticResource IconExport}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Refresh">
+                                    <c:Icon Data="{StaticResource IconRefresh}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="More">
+                                    <c:Icon Data="{StaticResource IconMore}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Check">
+                                    <c:Icon Data="{StaticResource IconCheck}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Warning">
+                                    <c:Icon Data="{StaticResource IconWarning}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Link">
+                                    <c:Icon Data="{StaticResource IconLink}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Clock">
+                                    <c:Icon Data="{StaticResource IconClock}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Disk">
+                                    <c:Icon Data="{StaticResource IconDisk}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Pencil">
+                                    <c:Icon Data="{StaticResource IconPencil}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Copy">
+                                    <c:Icon Data="{StaticResource IconCopy}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="List">
+                                    <c:Icon Data="{StaticResource IconList}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Minimize">
+                                    <c:Icon Data="{StaticResource IconMinimize}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Maximize">
+                                    <c:Icon Data="{StaticResource IconMaximize}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Restore">
+                                    <c:Icon Data="{StaticResource IconRestore}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Close">
+                                    <c:Icon Data="{StaticResource IconClose}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="ChevronDown">
+                                    <c:Icon Data="{StaticResource IconChevronDown}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Info">
+                                    <c:Icon Data="{StaticResource IconInfo}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                        </WrapPanel>
+                    </c:Card>
+                </StackPanel>
+
+                <!-- Right column -->
+                <StackPanel Grid.Column="2">
+                    <c:Card Title="Rows" Icon="{StaticResource IconList}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Border Style="{StaticResource RowTile}" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <c:Stepper DockPanel.Dock="Right" Value="1" Minimum="0" Maximum="10" Suffix="x"/>
+                                    <TextBlock Text="Drag multiplier" Style="{StaticResource RowLabel}"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource RowTile}" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <c:Stepper DockPanel.Dock="Right" Value="15" Minimum="5" Maximum="600" Step="5" Suffix=" s"/>
+                                    <TextBlock Text="Check direct links every" Style="{StaticResource RowLabel}"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource RowTile}" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <c:Stepper DockPanel.Dock="Right" Value="0" Minimum="0" Maximum="500" Suffix=" GB"/>
+                                    <TextBlock Text="Stop when disk space is below" Style="{StaticResource RowLabel}"/>
+                                </DockPanel>
+                            </Border>
+                            <!-- Settings rows with a switch: dark when off, lit (bubbles, light text, darker switch track) when on -->
+                            <Grid Margin="0,0,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <c:SettingRow Label="Lock height">
+                                    <CheckBox Style="{StaticResource Toggle}" AutomationProperties.Name="Lock height"/>
+                                </c:SettingRow>
+                                <c:SettingRow Grid.Column="2" Label="Use rotation">
+                                    <CheckBox Style="{StaticResource Toggle}" IsChecked="True" AutomationProperties.Name="Use rotation"/>
+                                </c:SettingRow>
+                            </Grid>
+                            <c:SettingRow Label="Disabled toggle" Margin="0">
+                                <CheckBox Style="{StaticResource Toggle}" IsEnabled="False" AutomationProperties.Name="Disabled toggle"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Inputs" Icon="{StaticResource IconPencil}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBox Text="{x:Null}" c:Ui.Placeholder="Name" Margin="0,0,0,8"/>
+                            <TextBox x:Name="FilledBox" Text="rtsp://stream.vrcdn.live/live/moonwave" Margin="0,0,0,8"/>
+                            <TextBox Style="{StaticResource SearchBox}" c:Ui.Placeholder="Search streams" Margin="0,0,0,8"/>
+                            <ComboBox SelectedIndex="0" Margin="0,0,0,8" AutomationProperties.Name="DJ filter">
+                                <ComboBoxItem Content="All DJs"/>
+                                <ComboBoxItem Content="Moonwave"/>
+                                <ComboBoxItem Content="VelvetPaws"/>
+                                <ComboBoxItem Content="TurboTheRaccoon"/>
+                            </ComboBox>
+                            <ListBox Style="{StaticResource Segmented}" SelectedIndex="0" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.Name="Recorder">
+                                <ListBoxItem Content="Auto"/><ListBoxItem Content="FFmpeg"/><ListBoxItem Content="Streamlink"/>
+                            </ListBox>
+                            <ListBox Style="{StaticResource Segmented}" SelectedIndex="1" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.Name="File format">
+                                <ListBoxItem Content="MKV"/><ListBoxItem Content="MP4"/><ListBoxItem Content="TS"/>
+                            </ListBox>
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox Style="{StaticResource ToggleBig}" Margin="0,0,12,0" AutomationProperties.Name="Big toggle off"/>
+                                <CheckBox Style="{StaticResource ToggleBig}" IsChecked="True" Margin="0,0,16,0" AutomationProperties.Name="Big toggle on"/>
+                                <CheckBox Style="{StaticResource BannerToggle}" Content="Auto-record" MinWidth="200" AutomationProperties.Name="Banner off"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Streams (3)" Icon="{StaticResource IconBroadcast}">
+                        <c:Card.HeaderContent>
+                            <TextBox Style="{StaticResource SearchBox}" c:Ui.Placeholder="Search" Width="160" Height="32" MinHeight="32"/>
+                        </c:Card.HeaderContent>
+                        <ListBox Style="{StaticResource RowList}" ScrollViewer.VerticalScrollBarVisibility="Disabled" Focusable="False">
+                            <ListBoxItem Height="60">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Grid Width="38" Height="38" Margin="0,0,12,0">
+                                        <Ellipse Fill="{DynamicResource AccentTileBrush}" Stroke="{StaticResource RecBrush}" StrokeThickness="2"/>
+                                        <TextBlock Text="CO" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Moonwave" FontWeight="SemiBold" FontSize="15"/>
+                                        <TextBlock Text="VRCDN · MPEG-TS · last live now" Style="{StaticResource SmallText}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <c:StatusChip Kind="Rec" Pulse="True" Content="REC 01:23:45"/>
+                                        <Button Style="{StaticResource RecButton}" Margin="10,0,0,0" ToolTip="Stop" AutomationProperties.Name="Stop">
+                                            <c:Icon Data="{StaticResource IconStop}" Size="16" Filled="True"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </ListBoxItem>
+                            <ListBoxItem Height="60">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Grid Width="38" Height="38" Margin="0,0,12,0">
+                                        <Ellipse Fill="{DynamicResource AccentTileBrush}" Stroke="{StaticResource OkBrush}" StrokeThickness="2"/>
+                                        <TextBlock Text="BE" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Pixel`" FontWeight="SemiBold" FontSize="15"/>
+                                        <TextBlock Text="VRCDN · RTSP · last live 2 d ago" Style="{StaticResource SmallText}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <c:StatusChip Kind="Ok" Content="Live"/>
+                                        <Button Style="{StaticResource RoundButton}" Margin="10,0,0,0" ToolTip="More" AutomationProperties.Name="More" Click="More_Click">
+                                            <c:Icon Data="{StaticResource IconMore}" Size="18"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </ListBoxItem>
+                            <ListBoxItem Height="60" IsSelected="True">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Grid Width="38" Height="38" Margin="0,0,12,0">
+                                        <Ellipse Fill="{DynamicResource AccentTileBrush}"/>
+                                        <TextBlock Text="MU" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="captain bass" FontWeight="SemiBold" FontSize="15"/>
+                                        <TextBlock Text="VRCDN · MPEG-TS · never seen live" Style="{StaticResource SmallText}"/>
+                                    </StackPanel>
+                                    <c:StatusChip Grid.Column="2" Kind="Neutral" Content="Offline"/>
+                                </Grid>
+                            </ListBoxItem>
+                        </ListBox>
+                    </c:Card>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

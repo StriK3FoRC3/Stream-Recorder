@@ -1,0 +1,138 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Colors (spec 9.1) -->
+    <Color x:Key="BgColor">#101116</Color>
+    <Color x:Key="CardColor">#1A1C24</Color>
+    <Color x:Key="TileColor">#252833</Color>
+    <Color x:Key="PillColor">#323648</Color>
+    <Color x:Key="KnobColor">#454B63</Color>
+    <Color x:Key="OkColor">#3DD68C</Color>
+    <Color x:Key="WarningColor">#FFD45E</Color>
+    <Color x:Key="PendingColor">#FF8A1E</Color>
+    <Color x:Key="OfflineColor">#8B90A3</Color>
+    <Color x:Key="RecColor">#FF414C</Color>
+    <Color x:Key="AccentColor">#6000FF</Color>
+    <Color x:Key="Accent2Color">#CC00FF</Color>
+    <Color x:Key="LitStartColor">#701AFF</Color>
+    <Color x:Key="LitEndColor">#B800E6</Color>
+    <Color x:Key="LitMidColor">#940DF2</Color>
+    <Color x:Key="LitTrackColor">#3B0561</Color>
+    <Color x:Key="LitTextColor">#F4F5FA</Color>
+    <Color x:Key="BackdropGlow1Color">#296000FF</Color>
+    <Color x:Key="BackdropGlow1ClearColor">#006000FF</Color>
+    <Color x:Key="BackdropGlow2Color">#29CC00FF</Color>
+    <Color x:Key="BackdropGlow2ClearColor">#00CC00FF</Color>
+    <!-- The accent colours are chosen in the settings: Services\ThemeService replaces all Accent*, Lit* and Backdrop* resources at startup and on every change
+         (derived as OVR Space Control derives them). The values here are only the defaults (Color 1 #6000FF, Color 2 #CC00FF). Use DynamicResource for all of them. -->
+
+    <SolidColorBrush x:Key="BgBrush" Color="#101116"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#1A1C24"/>
+    <SolidColorBrush x:Key="TileBrush" Color="#252833"/>
+    <SolidColorBrush x:Key="PillBrush" Color="#323648"/>
+    <SolidColorBrush x:Key="KnobBrush" Color="#454B63"/>
+    <SolidColorBrush x:Key="KnobUnavailableBrush" Color="#343848"/>
+    <SolidColorBrush x:Key="SwitchOffBrush" Color="#464B62"/>
+    <SolidColorBrush x:Key="SwitchKnobOffBrush" Color="#CFD2DF"/>
+    <SolidColorBrush x:Key="HeadingBrush" Color="#F4F5FA"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#E8EAF2"/>
+    <SolidColorBrush x:Key="SecondaryBrush" Color="#B9BDCE"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#A6ABBE"/>
+    <SolidColorBrush x:Key="FaintBrush" Color="#7D8296"/>
+    <SolidColorBrush x:Key="DashedEdgeBrush" Color="#3A3E50"/>
+    <SolidColorBrush x:Key="OkBrush" Color="#3DD68C"/>
+    <SolidColorBrush x:Key="OkTextBrush" Color="#74E8AC"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFD45E"/>
+    <SolidColorBrush x:Key="PendingBrush" Color="#FF8A1E"/>
+    <SolidColorBrush x:Key="OfflineBrush" Color="#8B90A3"/>
+    <SolidColorBrush x:Key="RecBrush" Color="#FF414C"/>
+    <SolidColorBrush x:Key="RecTextBrush" Color="#FF8A90"/>
+    <SolidColorBrush x:Key="PendingTextBrush" Color="#FFAE5E"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#6000FF"/>
+    <SolidColorBrush x:Key="Accent2Brush" Color="#CC00FF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#C39EFF"/>
+    <SolidColorBrush x:Key="AccentBrightBrush" Color="#9859FF"/>
+    <SolidColorBrush x:Key="AccentTileBrush" Color="#321F60"/>
+    <SolidColorBrush x:Key="AccentDimBrush" Color="#2F1466"/>
+    <SolidColorBrush x:Key="LitTrackBrush" Color="#3B0561"/>
+    <SolidColorBrush x:Key="LitTextBrush" Color="#F4F5FA"/>
+
+    <!-- Switch parts (OVR GlassSwitch): the knob's shadow is black at 60/255; the sheen is OVR's TopHighlight (white 20 %, fading out over the corner radius) -->
+    <SolidColorBrush x:Key="KnobShadowBrush" Color="#3C000000"/>
+    <LinearGradientBrush x:Key="SwitchSheenSmall" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,14">
+        <GradientStop Color="#33FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SwitchSheenBig" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,21">
+        <GradientStop Color="#33FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Round stepper buttons and the stepper pill (OVR StepperPill / RoundButton, scaled to this window: 44 px disc in a 50 px hit square becomes 30 in 36).
+         OVR TopHighlight = a 1 px rim in white that fades out downwards, BottomEdge = the same in black from the bottom. Two soft black discs sit under the knob. -->
+    <LinearGradientBrush x:Key="RoundRimBrush" StartPoint="0,0" EndPoint="0,0.5">
+        <GradientStop Color="#33FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PillRimBrush" StartPoint="0,0" EndPoint="0,0.5">
+        <GradientStop Color="#1FFFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PillBottomEdgeBrush" StartPoint="0,0.5" EndPoint="0,1">
+        <GradientStop Color="#00000000" Offset="0"/>
+        <GradientStop Color="#2E000000" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SliderRimBrush" StartPoint="0,0" EndPoint="0,0.5">
+        <GradientStop Color="#26FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="DiscShadowWideBrush" Color="#28000000"/>
+    <SolidColorBrush x:Key="DiscShadowBrush" Color="#46000000"/>
+    <SolidColorBrush x:Key="ThumbShadowBrush" Color="#5A000000"/>
+    <SolidColorBrush x:Key="OvrHoverFillBrush" Color="#17FFFFFF"/>
+
+    <!-- Surface helpers -->
+    <SolidColorBrush x:Key="EdgeBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="DimBrush" Color="#99000000"/>
+    <SolidColorBrush x:Key="MenuBrush" Color="#1F212B"/>
+
+    <!-- Tinted chip fills -->
+    <SolidColorBrush x:Key="OkChipBrush" Color="#2B3DD68C"/>
+    <SolidColorBrush x:Key="RecChipBrush" Color="#2BFF414C"/>
+    <SolidColorBrush x:Key="PendingChipBrush" Color="#2BFF8A1E"/>
+    <SolidColorBrush x:Key="WarningChipBrush" Color="#26FFD45E"/>
+
+    <LinearGradientBrush x:Key="LitBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#701AFF" Offset="0"/>
+        <GradientStop Color="#B800E6" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Faint highlight along the top of cards and tiles -->
+    <LinearGradientBrush x:Key="TopSheenBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#0DFFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="TileSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2A2D39" Offset="0"/>
+        <GradientStop Color="#252833" Offset="0.5"/>
+    </LinearGradientBrush>
+
+    <!-- Only menus and dialogs use an Effect (while they are open). Glows around faces are drawn by c:SoftGlow, which has no Effect. -->
+    <DropShadowEffect x:Key="MenuShadow" Color="#000000" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.5"/>
+
+    <!-- Type -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <sys:Double x:Key="FontSmall">12</sys:Double>
+    <sys:Double x:Key="FontSecondary">13.5</sys:Double>
+    <sys:Double x:Key="FontControl">15</sys:Double>
+    <sys:Double x:Key="FontCardTitle">17</sys:Double>
+    <sys:Double x:Key="FontAppTitle">20</sys:Double>
+
+    <!-- Metrics -->
+    <CornerRadius x:Key="RadiusCard">16</CornerRadius>
+    <CornerRadius x:Key="RadiusTile">10</CornerRadius>
+
+</ResourceDictionary>

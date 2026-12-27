@@ -1,0 +1,205 @@
+<Window x:Class="StreamRecorder.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:StreamRecorder.App.Controls"
+        xmlns:vm="clr-namespace:StreamRecorder.App.ViewModels"
+        Title="Stream Recorder" Icon="Assets/app.ico"
+        Width="1120" Height="740" MinWidth="940" MinHeight="620"
+        WindowStyle="None" ResizeMode="CanResize" Background="{StaticResource BgBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="{StaticResource FontControl}" Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display" AllowDrop="True">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Footer chip of one helper tool -->
+        <DataTemplate DataType="{x:Type vm:ToolChip}">
+            <Button Style="{StaticResource FlatButton}" Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    AutomationProperties.Name="{Binding Text}" ToolTip="Open settings" Margin="0,0,8,0">
+                <c:StatusChip ShowDot="False">
+                    <c:StatusChip.Style>
+                        <Style TargetType="c:StatusChip" BasedOn="{StaticResource {x:Type c:StatusChip}}">
+                            <Setter Property="Kind" Value="Ok"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Found}" Value="False"><Setter Property="Kind" Value="Warning"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </c:StatusChip.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center"/>
+                        <c:Icon Size="14" Margin="6,0,0,0" VerticalAlignment="Center">
+                            <c:Icon.Style>
+                                <Style TargetType="c:Icon">
+                                    <Setter Property="Data" Value="{StaticResource IconCheck}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Found}" Value="False"><Setter Property="Data" Value="{StaticResource IconWarning}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </c:Icon.Style>
+                        </c:Icon>
+                    </StackPanel>
+                </c:StatusChip>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Background="{StaticResource BgBrush}" ClipToBounds="True">
+        <!-- Backdrop glows -->
+        <Rectangle Width="760" Height="440" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-220,-380,0" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush>
+                    <GradientStop Color="{DynamicResource BackdropGlow1Color}" Offset="0"/>
+                    <GradientStop Color="{DynamicResource BackdropGlow1ClearColor}" Offset="1"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Width="760" Height="440" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-380,0,0,-220" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush>
+                    <GradientStop Color="{DynamicResource BackdropGlow2Color}" Offset="0"/>
+                    <GradientStop Color="{DynamicResource BackdropGlow2ClearColor}" Offset="1"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <Grid Margin="12,12,12,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="40" Height="40" Margin="0,0,12,0">
+                    <!-- soft glow made of stacked strokes (no Effect) -->
+                    <c:SoftGlow Radius="12" Reach="12" Peak="0.45" Color="{DynamicResource AccentColor}"/>
+                    <Border CornerRadius="12" Background="{DynamicResource LitBrush}">
+                        <c:Icon Data="{StaticResource IconBroadcast}" Size="24" Foreground="{DynamicResource LitTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Grid>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Stream Recorder" Style="{StaticResource AppTitleText}"/>
+                    <TextBlock Text="{Binding Version}" Style="{StaticResource SmallText}" Foreground="{StaticResource FaintBrush}" Margin="8,5,0,0" VerticalAlignment="Center"/>
+                    <c:StatusChip Kind="Rec" Pulse="True" Content="{Binding RecordingText}" Margin="20,0,0,0"
+                                  Visibility="{Binding HasRecording, Converter={StaticResource BoolToVis}}"/>
+                    <c:StatusChip Kind="Ok" Content="{Binding LiveText}" Margin="8,0,0,0"
+                                  Visibility="{Binding HasLive, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+                <!-- The window buttons sit in the top right corner of the window (see below), outside this margin. -->
+            </Grid>
+
+            <!-- Tab row -->
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Tabs}" Margin="0,4,0,0" Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:TabItem}">
+                        <RadioButton Style="{StaticResource TabPill}" GroupName="MainTabs" Content="{Binding Title}" c:Ui.Icon="{Binding Icon}"
+                                     IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Title}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Page -->
+            <ContentControl x:Name="PageHost" Grid.Row="2" Margin="0,12,0,12" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+
+            <!-- Now listening: on every tab while a recording is being listened to -->
+            <c:PeerBorder Grid.Row="3" Height="52" Margin="0,0,0,12" CornerRadius="14" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" Visibility="{Binding ListenVisible, Converter={StaticResource BoolToVis}}"
+                    AutomationProperties.AutomationId="ListenBar" AutomationProperties.Name="{Binding ListenTitle}">
+              <Grid>
+                <!-- The animated lit pattern, darkened toward the card colour so the text and controls stay readable -->
+                <c:LitFace Radius="13" Dim="0.58" DimColor="{StaticResource CardColor}" HasGlow="False" HasEdge="False"/>
+                <Grid Margin="14,0,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource AccentTileBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <c:Icon Data="{StaticResource IconHeadphones}" Size="18" Foreground="{DynamicResource AccentBrightBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding ListenTitle}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold" Foreground="{StaticResource HeadingBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ListenSubText}" ToolTip="{Binding ListenSubText}" Margin="14,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ListenFailed}" Value="True"><Setter Property="Foreground" Value="{StaticResource WarningBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding ListenActive, Converter={StaticResource BoolToVis}}">
+                        <Slider Style="{StaticResource VolumeSlider}" Width="160" Value="{Binding ListenVolume, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                AutomationProperties.AutomationId="ListenVolume" AutomationProperties.Name="Listen volume"/>
+                        <TextBlock Text="{Binding ListenVolumeText}" Style="{StaticResource SecondaryText}" Width="42" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button Style="{StaticResource TileButton}" Content="Stop" c:Ui.Icon="{StaticResource IconStop}" Command="{Binding StopListeningCommand}"
+                                Height="34" Padding="14,0" ToolTip="Stop listening" AutomationProperties.AutomationId="ListenStop" AutomationProperties.Name="Stop listening"/>
+                    </StackPanel>
+                </Grid>
+              </Grid>
+            </c:PeerBorder>
+
+            <!-- Footer -->
+            <Grid Grid.Row="4" Height="40">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource GhostButton}" Content="Open recordings folder" c:Ui.Icon="{StaticResource IconFolder}"
+                        Command="{Binding OpenRecordingsFolderCommand}" Padding="16,0" Height="40"/>
+                <c:StatusChip Grid.Column="1" Content="{Binding WatchingText}" Margin="12,0,0,0" Height="26">
+                    <c:StatusChip.Style>
+                        <Style TargetType="c:StatusChip" BasedOn="{StaticResource {x:Type c:StatusChip}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AutoRecordOn}" Value="True"><Setter Property="Kind" Value="Ok"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </c:StatusChip.Style>
+                </c:StatusChip>
+                <TextBlock Grid.Column="2" Text="{Binding NextCheckText}" Style="{StaticResource HintText}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                <ContentControl Grid.Column="4" Content="{Binding Ffmpeg}" IsTabStop="False" VerticalAlignment="Center"/>
+                <ContentControl Grid.Column="5" Content="{Binding Streamlink}" IsTabStop="False" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,6,0">
+                    <c:Icon Data="{StaticResource IconDisk}" Size="16" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="{Binding FreeDiskText}" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource FontSecondary}" FontWeight="SemiBold">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DiskLow}" Value="True"><Setter Property="Foreground" Value="{StaticResource WarningBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Window buttons: 6 px from the top and right edge of the window (inside the caption area, so they must stay clickable there) -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Button Style="{StaticResource WindowButton}" Click="Minimize_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize">
+                <c:Icon Data="{StaticResource IconMinimize}" Size="16"/>
+            </Button>
+            <Button x:Name="MaximizeButton" Style="{StaticResource WindowButton}" Click="Maximize_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize" Margin="4,0,0,0">
+                <c:Icon x:Name="MaximizeIcon" Data="{StaticResource IconMaximize}" Size="16"/>
+            </Button>
+            <Button Style="{StaticResource WindowCloseButton}" Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close" Margin="4,0,0,0">
+                <c:Icon Data="{StaticResource IconClose}" Size="16"/>
+            </Button>
+        </StackPanel>
+
+        <!-- Dialogs and other overlays go here -->
+        <Grid x:Name="OverlayHost"/>
+    </Grid>
+</Window>

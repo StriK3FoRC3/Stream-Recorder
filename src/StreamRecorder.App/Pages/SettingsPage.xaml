@@ -1,0 +1,269 @@
+<UserControl x:Class="StreamRecorder.App.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:StreamRecorder.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="SmallTileButton" TargetType="Button" BasedOn="{StaticResource TileButton}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="14,0"/>
+        </Style>
+        <c:ChannelTrackConverter x:Key="ChannelTrack"/>
+        <c:SecondsTextConverter x:Key="SecondsText"/>
+        <Style x:Key="PathChip" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PillBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style x:Key="PathText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+        <StackPanel Margin="4,0,4,12">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitleText}"/>
+            <TextBlock Text="Every change is applied and saved at once." Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid Margin="0,0,6,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+                <!-- Left column: what the recorder does -->
+                <StackPanel>
+                    <c:Card Title="Recording" Icon="{StaticResource IconRecord}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Recordings folder">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource SmallTileButton}" Content="Change" Click="ChangeFolder_Click" ToolTip="Choose another recordings folder" Margin="0,0,8,0"/>
+                                    <Button Style="{StaticResource SmallTileButton}" Content="Open" Command="{Binding OpenRecordingsFolderCommand}" ToolTip="Open the recordings folder"/>
+                                </StackPanel>
+                                <c:SettingRow.Below>
+                                    <Border Style="{StaticResource PathChip}" ToolTip="{Binding RecordingsFolderTooltip}">
+                                        <TextBlock Text="{Binding RecordingsFolderText}" Style="{StaticResource PathText}"/>
+                                    </Border>
+                                </c:SettingRow.Below>
+                            </c:SettingRow>
+                            <c:SettingRow Label="One folder per DJ">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding FolderPerChannel}" AutomationProperties.Name="One folder per DJ"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="File name" Hint="{Binding PreviewText, StringFormat='Example: {0}'}">
+                                <TextBox Text="{Binding FileNamePattern, UpdateSourceTrigger=PropertyChanged}" Width="210" Height="32" MinHeight="32" AutomationProperties.Name="File name pattern"
+                                         ToolTip="Use {name}, {date}, {time} and {title}"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="File format" Hint="MKV is the safe choice. MP4 is converted after the stream ends.">
+                                <ListBox Style="{StaticResource Segmented}" SelectedIndex="{Binding FormatIndex}" AutomationProperties.Name="File format">
+                                    <ListBoxItem Content="MKV"/><ListBoxItem Content="MP4"/><ListBoxItem Content="TS"/>
+                                </ListBox>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Keep PC awake while recording">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding KeepAwakeWhileRecording}" AutomationProperties.Name="Keep PC awake while recording"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Stop when disk space is below" Hint="0 turns this off.">
+                                <c:Stepper Value="{Binding MinFreeDiskGb}" Minimum="0" Maximum="500" Step="1" Suffix=" GB" AutomationProperties.Name="Stop when disk space is below, in gigabytes"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Short recordings" Icon="{StaticResource IconTrash}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Remove short recordings" Hint="Checked when a recording is finished. A stream can have its own setting.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding RemoveShortRecordings}" AutomationProperties.Name="Remove short recordings"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Shorter than">
+                                <c:Stepper Value="{Binding ShortRecordingMinutes}" Minimum="1" Maximum="600" Step="1" Suffix=" min" AutomationProperties.Name="Remove recordings shorter than, in minutes"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Move to Recycle Bin instead of deleting" Hint="Off deletes for good.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding ShortRecordingsToRecycleBin}" AutomationProperties.Name="Move to Recycle Bin instead of deleting"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Remove short recordings now" Hint="Looks at all finished recordings. Asks first.">
+                                <Button Style="{StaticResource SmallTileButton}" Content="Clean up now" c:Ui.Icon="{StaticResource IconTrash}" Command="{Binding CleanUpNowCommand}"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Watching" Icon="{StaticResource IconSearch}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Auto-record new streams">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoRecordNewChannels}" AutomationProperties.Name="Auto-record new streams"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Live check" Hint="Use FFmpeg if live streams are not noticed.">
+                                <ListBox Style="{StaticResource Segmented}" SelectedIndex="{Binding LiveCheckIndex}" AutomationProperties.Name="Live check">
+                                    <ListBoxItem Content="Fast"/><ListBoxItem Content="FFmpeg"/>
+                                </ListBox>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Check direct links every">
+                                <c:Stepper Value="{Binding DirectCheckSeconds}" Minimum="5" Maximum="600" Step="5" Suffix=" s" AutomationProperties.Name="Check direct links every, in seconds"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Check Twitch/YouTube every">
+                                <c:Stepper Value="{Binding PageCheckSeconds}" Minimum="30" Maximum="900" Step="10" Suffix=" s" AutomationProperties.Name="Check Twitch and YouTube every, in seconds"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Look at every stream now">
+                                <Button Style="{StaticResource SmallTileButton}" Content="Check all now" c:Ui.Icon="{StaticResource IconRefresh}" Command="{Binding CheckAllNowCommand}"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Tools" Icon="{StaticResource IconDisk}" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow DataContext="{Binding Ffmpeg}" Label="{Binding Name}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Version}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <c:StatusChip Kind="{Binding ChipKind}" Content="{Binding ChipText}"/>
+                                </StackPanel>
+                                <c:SettingRow.Below>
+                                    <Border Style="{StaticResource PathChip}" ToolTip="{Binding PathTooltip}">
+                                        <TextBlock Text="{Binding PathText}" Style="{StaticResource PathText}"/>
+                                    </Border>
+                                </c:SettingRow.Below>
+                            </c:SettingRow>
+                            <c:SettingRow DataContext="{Binding Streamlink}" Label="{Binding Name}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Version}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <c:StatusChip Kind="{Binding ChipKind}" Content="{Binding ChipText}"/>
+                                </StackPanel>
+                                <c:SettingRow.Below>
+                                    <Border Style="{StaticResource PathChip}" ToolTip="{Binding PathTooltip}">
+                                        <TextBlock Text="{Binding PathText}" Style="{StaticResource PathText}"/>
+                                    </Border>
+                                </c:SettingRow.Below>
+                            </c:SettingRow>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                                <Button Style="{StaticResource SmallTileButton}" Content="Open tools folder" c:Ui.Icon="{StaticResource IconFolder}" Command="{Binding OpenToolsFolderCommand}" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource SmallTileButton}" Content="Check again" c:Ui.Icon="{StaticResource IconRefresh}" Command="{Binding CheckToolsAgainCommand}"/>
+                            </StackPanel>
+                            <TextBlock Text="Twitch or YouTube stopped working? Replace the streamlink folder with the newest build." Style="{StaticResource HintText}" Margin="2,0,2,8"/>
+                        </StackPanel>
+                    </c:Card>
+                </StackPanel>
+
+                <!-- Right column: the app itself -->
+                <StackPanel Grid.Column="2">
+                    <c:Card Title="Startup and tray" Icon="{StaticResource IconGear}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Start with Windows" Hint="Adds one entry outside the app folder.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Start minimized">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding StartMinimized}" AutomationProperties.Name="Start minimized"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Minimize to tray">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding MinimizeToTray}" AutomationProperties.Name="Minimize to tray"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Close to tray">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding CloseToTray}" AutomationProperties.Name="Close to tray"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="Notifications" Icon="{StaticResource IconBell}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Notify when a DJ goes live">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding NotifyOnLive}" AutomationProperties.Name="Notify when a DJ goes live"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Notify when a recording ends">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding NotifyOnRecordingEnd}" AutomationProperties.Name="Notify when a recording ends"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card x:Name="SilenceCard" Title="Silence" Icon="{StaticResource IconScissors}" Margin="0,0,0,12" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Cut silence after recording" Hint="Silent parts are cut out of a finished recording. No quality loss.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding CutSilence}" AutomationProperties.Name="Cut silence after recording"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Silence longer than" Hint="Shorter breaks stay in.">
+                                <c:Stepper Value="{Binding SilenceMinSeconds}" Minimum="10" Maximum="3600" Steps="{Binding SilenceLengthSteps}"
+                                           DisplayConverter="{StaticResource SecondsText}" AutomationProperties.Name="Silence longer than"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Quieter than" Hint="Lower means only real silence counts.">
+                                <c:Stepper Value="{Binding SilenceThresholdDb}" Minimum="-80" Maximum="-20" Step="5" Suffix=" dB" AutomationProperties.Name="Quieter than, in decibels"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Move silent recordings to the Recycle Bin" Hint="For recordings with no sound at all, even with a picture.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding TrashSilentRecordings}" AutomationProperties.Name="Move silent recordings to the Recycle Bin"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card x:Name="AccentCard" Title="Accent colors" Icon="{StaticResource IconPencil}" Margin="0,0,0,12" Padding="10,0,10,4"
+                            IsCollapsible="True" IsExpanded="{Binding IsAccentExpanded, Mode=TwoWay}">
+                        <StackPanel>
+                            <c:SettingRow Label="Edit">
+                                <ListBox Style="{StaticResource Segmented}" SelectedIndex="{Binding AccentTargetIndex}" AutomationProperties.Name="Accent color to edit">
+                                    <ListBoxItem Content="Color 1"/><ListBoxItem Content="Color 2"/>
+                                </ListBox>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Red">
+                                <Slider Style="{StaticResource ChannelSlider}" Maximum="255" Width="230" Value="{Binding AccentRed}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        AutomationProperties.Name="Accent red">
+                                    <c:Ui.TrackBrush>
+                                        <MultiBinding Converter="{StaticResource ChannelTrack}" ConverterParameter="0" Mode="OneWay">
+                                            <Binding Path="AccentRed"/><Binding Path="AccentGreen"/><Binding Path="AccentBlue"/>
+                                        </MultiBinding>
+                                    </c:Ui.TrackBrush>
+                                </Slider>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Green">
+                                <Slider Style="{StaticResource ChannelSlider}" Maximum="255" Width="230" Value="{Binding AccentGreen}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        AutomationProperties.Name="Accent green">
+                                    <c:Ui.TrackBrush>
+                                        <MultiBinding Converter="{StaticResource ChannelTrack}" ConverterParameter="1" Mode="OneWay">
+                                            <Binding Path="AccentRed"/><Binding Path="AccentGreen"/><Binding Path="AccentBlue"/>
+                                        </MultiBinding>
+                                    </c:Ui.TrackBrush>
+                                </Slider>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Blue">
+                                <Slider Style="{StaticResource ChannelSlider}" Maximum="255" Width="230" Value="{Binding AccentBlue}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        AutomationProperties.Name="Accent blue">
+                                    <c:Ui.TrackBrush>
+                                        <MultiBinding Converter="{StaticResource ChannelTrack}" ConverterParameter="2" Mode="OneWay">
+                                            <Binding Path="AccentRed"/><Binding Path="AccentGreen"/><Binding Path="AccentBlue"/>
+                                        </MultiBinding>
+                                    </c:Ui.TrackBrush>
+                                </Slider>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Hex">
+                                <TextBox Style="{StaticResource HexChip}" Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Width="110" Height="32" MinHeight="32" MaxLength="7"
+                                         AutomationProperties.Name="Accent color hex"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Preview">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="110" Height="32" CornerRadius="10" Background="{Binding AccentPreview}" Margin="0,0,10,0" AutomationProperties.Name="Accent colors preview"/>
+                                    <Button Style="{StaticResource SmallTileButton}" Content="Reset" c:Ui.Icon="{StaticResource IconRefresh}" Command="{Binding ResetAccentCommand}"
+                                            ToolTip="Back to the default colors" AutomationProperties.Name="Reset accent colors"/>
+                                </StackPanel>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Animated bubbles" Hint="The bubbles on lit buttons and rows drift slowly. Off keeps them still and uses almost no power.">
+                                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AnimatePatterns}" AutomationProperties.Name="Animated bubbles"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+
+                    <c:Card Title="About" Icon="{StaticResource IconInfo}" Padding="10,0,10,4">
+                        <StackPanel>
+                            <c:SettingRow Label="Stream Recorder">
+                                <TextBlock Text="{Binding Version}" Style="{StaticResource ValueText}"/>
+                            </c:SettingRow>
+                            <c:SettingRow Label="App folder" Hint="Portable: everything is stored in this folder.">
+                                <Button Style="{StaticResource SmallTileButton}" Content="Open" Command="{Binding OpenAppFolderCommand}" ToolTip="Open the app folder"/>
+                                <c:SettingRow.Below>
+                                    <Border Style="{StaticResource PathChip}" ToolTip="{Binding AppFolder}">
+                                        <TextBlock Text="{Binding AppFolderText}" Style="{StaticResource PathText}"/>
+                                    </Border>
+                                </c:SettingRow.Below>
+                            </c:SettingRow>
+                            <c:SettingRow Label="Stream list">
+                                <Button Style="{StaticResource SmallTileButton}" Content="Export stream list" c:Ui.Icon="{StaticResource IconExport}" Click="Export_Click"/>
+                            </c:SettingRow>
+                        </StackPanel>
+                    </c:Card>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StreamRecorder.App/StreamRecorder.App.csproj" />
+    <Project Path="src/StreamRecorder.Core/StreamRecorder.Core.csproj" />
+    <Project Path="src/StreamRecorder.Engine/StreamRecorder.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StreamRecorder.Tests/StreamRecorder.Tests.csproj" />
+  </Folder>
+</Solution>
