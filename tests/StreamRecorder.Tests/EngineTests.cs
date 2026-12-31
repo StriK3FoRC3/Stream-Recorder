@@ -244,7 +244,7 @@ public class EngineTests
         Assert.Equal(5, engine.Settings.DirectCheckSeconds);
         Assert.Equal(500, engine.Settings.MinFreeDiskGb);
         Assert.Equal(OutputFormat.Mp4, engine.Settings.Format);
-        Assert.Equal(60, engine.Settings.PageCheckSeconds);   // missing: default
+        Assert.Equal(120, engine.Settings.PageCheckSeconds);   // missing: default
     }
 
     [Fact]
@@ -847,6 +847,8 @@ public class EngineTests
         await using var kit = new EngineKit();
         var engine = kit.Engine;
         kit.Live = true;
+        // the two VRCDN links are checked half an interval apart: with the default the second one comes after a minute
+        engine.UpdateSettings(s => s with { DirectCheckSeconds = 5 });
         engine.AddChannel("A", "https://stream.vrcdn.live/live/a.live.ts", true, RecorderChoice.Auto);
         engine.AddChannel("B", "https://stream.vrcdn.live/live/b.live.ts", true, RecorderChoice.Auto);
         await engine.StartAsync();

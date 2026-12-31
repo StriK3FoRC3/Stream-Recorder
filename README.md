@@ -25,6 +25,7 @@ any issues? contact me on [Discord](https://discord.com/users/687223692664504350
 - **Cut out silence.** Long quiet parts can be removed when the recording is finished. This is off at first.
 - **Remove very short recordings**, for example when someone only tested their stream. This is off at first.
 - **Look the way you like.** You can change the colors and give every DJ a picture.
+- **Find repeats.** Some DJs play the same set again. The Repeats tab shows how much of a recording was already played in an earlier recording of the same DJ.
 
 ## What do I need?
 
@@ -35,7 +36,7 @@ Nothing else has to be installed.
 
 ## How do I install it?
 
-1. Go to the [download page](https://github.com/StriK3FoRC3/Stream-Recorder/releases) and download the file `Stream-Recorder-v0.1.0-Portable-win-x64.zip`.
+1. Go to the [download page](https://github.com/StriK3FoRC3/Stream-Recorder/releases) and download the file `Stream-Recorder-v0.2.0-Portable-win-x64.zip`.
 2. Right-click the file and choose **Extract All**. Pick a normal folder, for example in Documents.
 3. Open the new folder and double-click **StreamRecorder**.
 
@@ -46,6 +47,8 @@ Windows may show a blue warning, because the app is new and not signed. If you t
 1. Click **Add stream**.
 2. Type a name and paste the link of the stream. Save.
 3. Leave the app running. That's it.
+
+Each stream has an **Auto** switch. While it is off, the stream is not checked. The record button and **Check now** still work.
 
 Closing the window does not stop the app. It keeps working in the tray, next to the clock. To really close it, right-click the icon there and choose **Exit**.
 
@@ -68,8 +71,18 @@ Closing the window does not stop the app. It keeps working in the tray, next to 
 | --- | --- |
 | **Streams** | See who is live, start or stop a recording, listen, turn automatic recording on or off |
 | **Recordings** | Play your recordings, open their folder, repair or delete them |
+| **Repeats** | See which recordings were played before, and move repeats to the Recycle Bin |
 | **Activity** | See what the app did and when |
 | **Settings** | Choose the folder and file type, start with Windows, notifications, silence, colors |
+
+**Repeats.** Open the Repeats tab and press **Check all now**. The first check reads every recording once. That can take a few minutes. After that every recording shows a percent: how much of it was played before.
+
+- **Check new recordings** checks every new recording by itself when it is finished.
+- **Move repeats to the Recycle Bin** moves a new recording to the Recycle Bin when at least the chosen percent was played before. It is off at first. Only the new recording is moved. The earlier one stays. Nothing is deleted for good.
+- **Keep this recording** (in the menu of a row) protects a recording from that.
+- **Clean up now** looks at all checked recordings and asks before it moves anything.
+- Recordings are only compared with other recordings of the same DJ. A DJ is known by the name of the stream.
+- A recording that could only be read in part is shown with a problem. It is never moved.
 
 ## Where are my recordings?
 
@@ -93,6 +106,8 @@ Good to know: while recording, the app counts as one viewer of the stream.
 Yes. Your stream list, settings and recordings stay in the app folder on your PC. The app only connects to the streams you add.
 
 If you send someone the log files for help: they contain the names and links of your streams.
+
+The repeat check runs only on your PC. No sound leaves it.
 
 ## How do I update it?
 

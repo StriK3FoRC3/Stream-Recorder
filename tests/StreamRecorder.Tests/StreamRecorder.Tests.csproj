@@ -8,6 +8,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\StreamRecorder.Engine\StreamRecorder.Engine.csproj" />
     <ProjectReference Include="..\..\src\StreamRecorder.Core\StreamRecorder.Core.csproj" />
+    <ProjectReference Include="..\..\src\StreamRecorder.Repeats\StreamRecorder.Repeats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the made-up fingerprints of the library's tests, for the repeat check of the engine -->
+    <Compile Include="..\StreamRecorder.Repeats.Tests\Synthetic.cs" Link="Support\Synthetic.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- plain rules of the UI (no WPF types), tested here -->

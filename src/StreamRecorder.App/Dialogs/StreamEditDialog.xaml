@@ -70,30 +70,31 @@
 
         <!-- Detected type or the reason the link is refused -->
         <Grid Margin="0,8,0,0" MinHeight="22">
-            <StackPanel Orientation="Horizontal">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
+            <!-- DockPanel, not a horizontal StackPanel: the text needs a limited width to wrap -->
+            <DockPanel>
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding LinkValid}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </StackPanel.Style>
-                <c:Icon Data="{StaticResource IconCheck}" Size="16" Foreground="{StaticResource OkTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                </DockPanel.Style>
+                <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconCheck}" Size="16" Foreground="{StaticResource OkTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding TypeLine}" Foreground="{StaticResource OkTextBrush}" FontSize="{StaticResource FontSecondary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
+            </DockPanel>
+            <DockPanel>
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
                         <Setter Property="Visibility" Value="Visible"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding LinkError}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </StackPanel.Style>
-                <c:Icon Data="{StaticResource IconWarning}" Size="16" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                </DockPanel.Style>
+                <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconWarning}" Size="16" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding LinkError}" Foreground="{StaticResource WarningBrush}" FontSize="{StaticResource FontSecondary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            </StackPanel>
+            </DockPanel>
         </Grid>
 
         <TextBlock Text="Recorder" Style="{StaticResource FieldLabel}" Margin="2,16,0,6"/>
@@ -104,7 +105,7 @@
                    Style="{StaticResource HintText}" Margin="2,8,0,0" TextWrapping="Wrap"/>
 
         <!-- A settings row: lit like OVR's switch tiles while the switch is on -->
-        <c:SettingRow Label="Record automatically when live" Margin="0,16,0,6">
+        <c:SettingRow Label="Record automatically when live" Hint="Off: this stream is not checked." Margin="0,16,0,6">
             <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoRecord, Mode=TwoWay}" AutomationProperties.Name="Auto-record"/>
         </c:SettingRow>
 

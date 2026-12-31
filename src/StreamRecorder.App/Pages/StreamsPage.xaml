@@ -251,6 +251,9 @@
         <Style x:Key="StatsText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <!-- Up to two lines, so an error text is readable in the row; the rest is in the tooltip. Two lines fit beside the name and its sub line, so the row keeps its height. -->
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxHeight" Value="38"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsRecording}" Value="True"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/></DataTrigger>
@@ -298,7 +301,7 @@
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold" Foreground="{StaticResource HeadingBrush}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding SubText}" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                    <TextBlock Text="{Binding SubText}" ToolTip="{Binding SubText}" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                 </StackPanel>
 
                 <c:StatusChip Grid.Column="2" HorizontalAlignment="Left" Kind="{Binding ChipKind}" Pulse="{Binding ChipPulse}" ShowDot="{Binding ChipShowDot}"
@@ -308,7 +311,7 @@
 
                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="Auto" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoRecord, Mode=TwoWay}" AutomationProperties.Name="Auto-record this stream" ToolTip="Record automatically when live"/>
+                    <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoRecord, Mode=TwoWay}" AutomationProperties.Name="Auto-record this stream" ToolTip="Record automatically when live. Off: this stream is not checked."/>
                 </StackPanel>
 
                 <Button Grid.Column="5" Style="{StaticResource ListenButton}" HorizontalAlignment="Left" Command="{Binding DataContext.ToggleListenCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
@@ -362,7 +365,7 @@
 
         <!-- The list: one scroll area; the Active and Offline group cards are drawn by the item containers -->
         <Grid Grid.Row="2" Visibility="{Binding ShowList, Converter={StaticResource BoolToVis}}">
-            <ListBox x:Name="List" Style="{StaticResource GroupList}" ItemsSource="{Binding Items}" ItemContainerStyle="{x:Null}" ItemContainerStyleSelector="{StaticResource ItemStyles}" AutomationProperties.Name="Streams"/>
+            <ListBox x:Name="List" Style="{StaticResource GroupList}" ItemsSource="{Binding Items}" ItemContainerStyle="{x:Null}" ItemContainerStyleSelector="{StaticResource ItemStyles}" AutomationProperties.Name="Streams" ContextMenuOpening="List_ContextMenuOpening"/>
             <TextBlock Text="{Binding NoMatchText}" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                        Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}"/>
         </Grid>

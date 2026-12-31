@@ -3,8 +3,11 @@
     <Project Path="src/StreamRecorder.App/StreamRecorder.App.csproj" />
     <Project Path="src/StreamRecorder.Core/StreamRecorder.Core.csproj" />
     <Project Path="src/StreamRecorder.Engine/StreamRecorder.Engine.csproj" />
+    <Project Path="src/StreamRecorder.Repeats/StreamRecorder.Repeats.csproj" />
+    <Project Path="src/StreamRecorder.Repeats.Cli/StreamRecorder.Repeats.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/StreamRecorder.Repeats.Tests/StreamRecorder.Repeats.Tests.csproj" />
     <Project Path="tests/StreamRecorder.Tests/StreamRecorder.Tests.csproj" />
   </Folder>
 </Solution>

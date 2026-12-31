@@ -50,15 +50,18 @@ internal sealed class WorkerKit : IAsyncDisposable
     {
         var sessions = Sessions;
         if (sessions.Length > 0 && !sessions[^1].Completion.IsCompleted) return true;
-        return Clock.HasPendingTimer;
+        // a channel that is not checked waits for a command only: no timer
+        return Clock.HasPendingTimer || Status is { IsChecking: false, Detail: ChannelStatus.NotCheckedDetail };
     }
 
     /// <summary>Waits in real time until <see cref="IsParked"/>. The clock does not move. Fails after <paramref name="seconds"/>.</summary>
     private async Task Settle(string what, int seconds = 20)
     {
         var end = DateTime.UtcNow.AddSeconds(seconds);
-        while (!IsParked() && DateTime.UtcNow < end) await Task.Delay(1);
-        Assert.True(IsParked(), $"The worker did not settle (no running session and no timed wait) {what}");
+        // asked once: a worker that was parked can wake up right after (a command it has not taken yet)
+        bool parked;
+        while (!(parked = IsParked()) && DateTime.UtcNow < end) await Task.Delay(1);
+        Assert.True(parked, $"The worker did not settle (no running session and no timed wait) {what}");
     }
 
     /// <summary>Moves the fake clock in 1 s steps until the condition holds. The worker settles before every step.</summary>
@@ -117,7 +120,7 @@ public class ChannelWorkerTests
 
         kit.Host.Live = true;
         await kit.AdvanceUntil(() => kit.Sessions.Length == 1, "a session starts");
-        Assert.Equal(TimeSpan.FromSeconds(30), kit.Elapsed(kit.Sessions[0]));   // the next check (the default interval)
+        Assert.Equal(TimeSpan.FromSeconds(30), kit.Elapsed(kit.Sessions[0]));   // the next check (the interval of the fake host)
         Assert.Equal(WorkerKit.Url, kit.Sessions[0].Request.Url);
         Assert.Equal(1, kit.Host.WentLiveCount);
         Assert.NotNull(kit.Status.LiveSinceUtc);
@@ -160,7 +163,6 @@ public class ChannelWorkerTests
     {
         await using var kit = new WorkerKit(autoRecord: false, live: true);
         var worker = kit.Begin();
-        await WorkerKit.Until(() => kit.Status.State == ChannelState.Live, "Live");
         await kit.Advance(20);
         Assert.Empty(kit.Sessions);   // auto record is off
 
@@ -174,17 +176,17 @@ public class ChannelWorkerTests
     {
         await using var kit = new WorkerKit(autoRecord: false);
         var worker = kit.Begin();
-        await WorkerKit.Until(() => kit.Status.State == ChannelState.Offline, "Offline");
-        Assert.Equal("HTTP 401", kit.Status.Detail);
 
         worker.StartRecording();
         await WorkerKit.Until(() => kit.Status.Detail == "Not live right now", "the answer");
         Assert.Empty(kit.Sessions);
+        Assert.Null(kit.Status.NextCheckUtc);
 
-        // the request is used up: when the stream goes live later, nothing starts by itself
+        // the request is used up: when the stream goes live later, nothing checks and nothing starts by itself
         kit.Host.Live = true;
-        await kit.Advance(35);   // one check with the default interval of 30 s
-        Assert.Equal(ChannelState.Live, kit.Status.State);
+        await kit.Advance(35);   // more than the fake host's interval of 30 s
+        AssertNotChecked(kit);
+        Assert.Single(kit.Host.Probed);
         Assert.Empty(kit.Sessions);
     }
 
@@ -504,6 +506,192 @@ public class ChannelWorkerTests
         await kit.Advance(10);
         Assert.Equal(0, session.StopCalls);
         Assert.Equal(ChannelState.Recording, kit.Status.State);
+    }
+
+    // ---- auto-record off: not checked ----
+
+    private static void AssertNotChecked(WorkerKit kit)
+    {
+        Assert.Equal(ChannelState.Unknown, kit.Status.State);
+        Assert.Equal(ChannelStatus.NotCheckedDetail, kit.Status.Detail);
+        Assert.Null(kit.Status.NextCheckUtc);
+        Assert.Null(kit.Status.LiveSinceUtc);
+        Assert.False(kit.Status.IsChecking);
+    }
+
+    /// <summary>Advances far beyond every interval, quick window and backoff: no check must happen.</summary>
+    private static async Task AssertNoMoreChecks(WorkerKit kit)
+    {
+        var checks = kit.Host.Probed.Length;
+        await kit.Advance(200);
+        Assert.Equal(checks, kit.Host.Probed.Length);
+    }
+
+    [Fact]
+    public async Task With_auto_record_off_nothing_is_checked_not_even_after_a_link_edit()
+    {
+        await using var kit = new WorkerKit(autoRecord: false, live: true);
+        var worker = kit.Begin();
+        await AssertNoMoreChecks(kit);
+        Assert.Empty(kit.Host.Probed);
+        AssertNotChecked(kit);
+
+        worker.Update(kit.Channel with { Url = "https://stream.vrcdn.live/live/other.live.ts" });
+        worker.Retime();
+        await AssertNoMoreChecks(kit);
+        Assert.Empty(kit.Host.Probed);
+        AssertNotChecked(kit);
+    }
+
+    [Theory]
+    [InlineData(false, ChannelState.Offline, "HTTP 401")]
+    [InlineData(true, ChannelState.Live, "Live")]
+    public async Task Check_now_checks_once_and_the_answer_is_forgotten_after_one_interval(bool live, ChannelState state, string detail)
+    {
+        await using var kit = new WorkerKit(autoRecord: false, live: live);
+        var worker = kit.Begin();
+        worker.CheckNow();
+        await WorkerKit.Until(() => kit.Status.State == state, "the answer");
+        Assert.Equal(detail, kit.Status.Detail);
+        Assert.Null(kit.Status.NextCheckUtc);
+        Assert.Equal(live ? 1 : 0, kit.Host.WentLiveCount);
+
+        await kit.Advance(29);
+        Assert.Equal(state, kit.Status.State);
+        await kit.Advance(1);
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Unknown, "forgotten");
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+        Assert.Single(kit.Host.Probed);
+        Assert.Empty(kit.Sessions);
+    }
+
+    [Fact]
+    public async Task A_manual_recording_is_followed_up_and_then_the_checks_end()
+    {
+        await using var kit = new WorkerKit(autoRecord: false, live: true);
+        var worker = kit.Begin();
+        worker.StartRecording();
+        var first = await RecordingSession(kit);
+
+        first.End(SessionEnd.StreamEnded);   // a drop: still live, the manual live period goes on
+        await WorkerKit.Until(() => kit.Host.Ended.Length == 1, "finalized");
+        await kit.AdvanceUntil(() => kit.Sessions.Length == 2, "the reconnect", 10);
+        var second = await RecordingSession(kit, 1);
+
+        kit.Host.Live = false;
+        second.End(SessionEnd.StreamEnded);
+        await kit.AdvanceUntil(() => kit.Status.State == ChannelState.Offline, "Offline", 10);
+        var checks = kit.Host.Probed.Length;
+        await kit.Advance(20);
+        Assert.True(kit.Host.Probed.Length >= checks + 3, "the quick checks run");
+
+        await kit.Advance(90);   // the quick window and one interval are over
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+        Assert.Equal(2, kit.Sessions.Length);
+    }
+
+    [Fact]
+    public async Task A_stop_by_user_ends_the_manual_recording_and_the_checks()
+    {
+        await using var kit = new WorkerKit(autoRecord: false, live: true);
+        var worker = kit.Begin();
+        worker.StartRecording();
+        await RecordingSession(kit);
+
+        worker.StopRecording();
+        await WorkerKit.Until(() => kit.Status.Detail == "Stopped by you", "stopped");
+        Assert.Null(kit.Status.NextCheckUtc);
+        await kit.Advance(31);
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+        Assert.Single(kit.Host.Probed);
+    }
+
+    [Fact]
+    public async Task Failed_starts_of_a_manual_recording_are_retried_while_the_stream_is_live()
+    {
+        await using var kit = new WorkerKit(autoRecord: false, live: true);
+        kit.Host.Backend.OnStart = (session, _) => session.End(SessionEnd.Failed, "boom");
+        kit.Begin().StartRecording();
+        // before the worker took the request it looks "not checked", with nothing to wait for: the clock must not move yet
+        await WorkerKit.Until(() => kit.Sessions.Length >= 1, "the first try");
+        await kit.AdvanceUntil(() => kit.Sessions.Length == 5, "five tries");
+
+        kit.Host.Live = false;
+        await kit.Advance(200);
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+    }
+
+    [Fact]
+    public async Task Switching_auto_record_off_drops_the_waiting_check_and_on_checks_at_once()
+    {
+        await using var kit = new WorkerKit();
+        var worker = kit.Begin();
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Offline, "Offline");
+
+        worker.Update(kit.Channel with { AutoRecord = false });
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Unknown, "not checked, without moving the clock");
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+        Assert.Single(kit.Host.Probed);
+
+        kit.Host.Live = true;
+        worker.Update(kit.Channel);
+        await WorkerKit.Until(() => kit.Sessions.Length == 1, "checked at once");
+    }
+
+    [Fact]
+    public async Task Switching_auto_record_off_ends_the_quick_checks_of_an_automatic_recording()
+    {
+        await using var kit = new WorkerKit(live: true);
+        var worker = kit.Begin();
+        var session = await RecordingSession(kit);
+        kit.Host.Live = false;
+        session.End(SessionEnd.StreamEnded);
+        await kit.AdvanceUntil(() => kit.Status.State == ChannelState.Offline, "Offline", 10);
+
+        worker.Update(kit.Channel with { AutoRecord = false });
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Unknown, "not checked");
+        await AssertNoMoreChecks(kit);
+    }
+
+    [Fact]
+    public async Task A_recording_that_runs_when_auto_record_is_switched_off_goes_on_and_is_not_followed_by_checks()
+    {
+        await using var kit = new WorkerKit(live: true);
+        var worker = kit.Begin();
+        var session = await RecordingSession(kit);
+        worker.Update(kit.Channel with { AutoRecord = false });
+        await kit.Advance(10);
+        Assert.Equal(0, session.StopCalls);
+        Assert.Equal(ChannelState.Recording, kit.Status.State);
+
+        session.End(SessionEnd.StreamEnded);
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Unknown, "not checked");
+        AssertNotChecked(kit);
+        await AssertNoMoreChecks(kit);
+        Assert.Single(kit.Sessions);
+        Assert.Single(kit.Host.Probed);
+    }
+
+    [Fact]
+    public async Task Switching_auto_record_off_keeps_the_follow_up_of_a_manual_recording()
+    {
+        await using var kit = new WorkerKit(live: true);
+        var worker = kit.Begin();
+        var first = await RecordingSession(kit);
+        worker.StopRecording();
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Live, "Live");
+        worker.StartRecording();
+        var manual = await RecordingSession(kit, 1);
+
+        worker.Update(kit.Channel with { AutoRecord = false });
+        manual.End(SessionEnd.StreamEnded);
+        await kit.AdvanceUntil(() => kit.Sessions.Length == 3, "the reconnect", 10);
+        Assert.Equal(1, first.StopCalls);
     }
 
     [Fact]
@@ -827,6 +1015,66 @@ public class ChannelWorkerTests
         Assert.Equal("HTTP 401", kit.Status.Detail);
         Assert.Equal([WorkerKit.Url, RtspUrl], kit.Host.Probed);
         Assert.Equal(0, kit.Host.WentLiveCount);
+        Assert.Empty(kit.Sessions);
+    }
+
+    [Theory]
+    [InlineData(1, "HTTP 401 (no stream)")]
+    [InlineData(2, "Server refused the check (429, too many requests)")]
+    public async Task The_second_link_is_not_asked_after_no_stream_or_a_refusal(int answer, string detail)
+    {
+        await using var kit = AlternateKit(alternateLive: false);
+        kit.Host.AlternateAnswer = (ProbeAnswer)answer;
+        kit.Begin();
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Offline, "Offline");
+        Assert.Equal(detail, kit.Status.Detail);
+        Assert.Equal([WorkerKit.Url], kit.Host.Probed);
+    }
+
+    [Fact]
+    public async Task In_the_quick_window_both_links_are_asked_even_after_no_stream()
+    {
+        await using var kit = AlternateKit(live: true);
+        kit.Begin();
+        var first = await RecordingSession(kit);
+
+        kit.Host.Live = false;
+        kit.Host.AlternateLive = false;
+        kit.Host.AlternateAnswer = ProbeAnswer.NoStream;
+        var before = kit.Host.Probed.Length;
+        first.End(SessionEnd.StreamEnded);
+        await kit.AdvanceUntil(() => kit.Status.State == ChannelState.Offline, "Offline");
+        Assert.Equal([WorkerKit.Url, RtspUrl], kit.Host.Probed.Skip(before));
+        Assert.Equal("HTTP 401", kit.Status.Detail);   // the answer of the own link
+
+        await kit.Advance(90);   // the window is over
+        before = kit.Host.Probed.Length;
+        await kit.Advance(60);
+        var later = kit.Host.Probed.Skip(before).ToArray();
+        Assert.NotEmpty(later);
+        Assert.All(later, url => Assert.Equal(WorkerKit.Url, url));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_start_on_a_refused_check_shows_the_refusal(bool alternate)
+    {
+        const string refused = "Server refused the check (429, too many requests)";
+        await using var kit = alternate ? AlternateKit(alternateLive: false) : new WorkerKit(autoRecord: false);
+        kit.Host.Answer = ProbeAnswer.Refused;
+        kit.Host.AlternateAnswer = ProbeAnswer.Refused;
+        var worker = kit.Begin();
+        if (!alternate) worker.CheckNow();   // auto-record is off: nothing checks by itself
+        await WorkerKit.Until(() => kit.Status.State == ChannelState.Offline, "Offline");
+        var checks = kit.Host.Probed.Length;
+        var published = kit.Host.Statuses.Length;
+
+        worker.StartRecording();
+        await WorkerKit.Until(() => kit.Host.Probed.Length > checks
+            && kit.Host.Statuses.Skip(published).Any(s => !s.IsChecking && s.State == ChannelState.Offline), "the answer");
+        Assert.Equal(refused, kit.Status.Detail);
+        Assert.DoesNotContain(kit.Host.Statuses, s => s.Detail == "Not live right now");
         Assert.Empty(kit.Sessions);
     }
 

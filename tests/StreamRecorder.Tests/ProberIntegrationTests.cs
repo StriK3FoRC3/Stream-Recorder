@@ -134,6 +134,89 @@ public class ProberIntegrationTests
         }
     }
 
+    public static TheoryData<string, string, int> UnauthorizedBodies => new()
+    {
+        { "[bad http status code]:404", "{0} 401 (no stream)", 1 },
+        { "[bad http status code]:429", "Server refused the check (429, too many requests)", 2 },
+        { "[bad http status code]:403", "Server refused the check (403)", 2 },
+        { "[bad http status code]:500", "{0} 401", 0 },
+        { "secret text [bad http status code]:429", "{0} 401", 0 },
+        { "[bad http status code]:404" + new string('x', 400), "{0} 401", 0 },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnauthorizedBodies))]
+    public void A_401_body_is_read_as_one_of_the_known_reasons(string body, string detail, int answer)
+    {
+        foreach (var prefix in new[] { "HTTP", "RTSP" })
+            Assert.Equal(new ProbeResult(false, string.Format(detail, prefix), Answer: (ProbeAnswer)answer),
+                ProbeText.Unauthorized(body, prefix));
+    }
+
+    [Theory]
+    [MemberData(nameof(UnauthorizedBodies))]
+    public async Task HttpProber_reads_the_reason_of_a_401(string body, string detail, int answer)
+    {
+        await using var server = new TestStreamServer();
+        server.SetFixed("/x", 401, "text/plain", body);
+
+        var result = await NewHttpProber().ProbeAsync(server.Url("/x"), default);
+
+        Assert.Equal(new ProbeResult(false, string.Format(detail, "HTTP"), Answer: (ProbeAnswer)answer), result);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnauthorizedBodies))]
+    public async Task RtspProber_reads_the_reason_of_a_401_without_waiting_for_the_end(string body, string detail, int answer)
+    {
+        await using var server = new FakeRtspServer(401) { Body = body };
+        var watch = Stopwatch.StartNew();
+
+        var result = await new RtspProber().ProbeAsync(server.Url(), default);
+
+        Assert.Equal(new ProbeResult(false, string.Format(detail, "RTSP"), Answer: (ProbeAnswer)answer), result);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 1.9);   // the server keeps the connection open
+    }
+
+    [Fact]
+    public async Task HttpProber_keeps_the_plain_401_when_the_body_never_comes()
+    {
+        // FakeRtspServer is used as a plain TCP answerer: the HTTP client needs an HTTP status line.
+        await using var server = new FakeRtspServer(401) { Protocol = "HTTP/1.1", Body = "[bad http status code]:404", HoldBody = true };
+        var watch = Stopwatch.StartNew();
+
+        var result = await NewHttpProber().ProbeAsync($"http://127.0.0.1:{server.Port}/x", default);
+
+        Assert.Equal(new ProbeResult(false, "HTTP 401"), result);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 1.5, 8);
+    }
+
+    [Theory]
+    [InlineData(null, true)]      // the body never comes
+    [InlineData("", false)]       // no Content-Length
+    [InlineData("abc", false)]
+    [InlineData("-1", false)]
+    [InlineData("100000", false)]
+    public async Task RtspProber_keeps_the_plain_401_when_the_body_cannot_be_read(string? length, bool hold)
+    {
+        await using var server = new FakeRtspServer(401) { Body = "[bad http status code]:404", ContentLength = length, HoldBody = hold };
+        var watch = Stopwatch.StartNew();
+
+        var result = await new RtspProber().ProbeAsync(server.Url(), default);
+
+        Assert.Equal(new ProbeResult(false, "RTSP 401"), result);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 5);
+    }
+
+    [Fact]
+    public async Task RtspProber_is_cancelled_by_the_caller_while_it_waits_for_a_401_body()
+    {
+        await using var server = new FakeRtspServer(401) { Body = "[bad http status code]:404", HoldBody = true };
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new RtspProber().ProbeAsync(server.Url(), cts.Token));
+    }
+
     [FfmpegFact]
     public async Task FfmpegProber_sees_offline_then_live()
     {

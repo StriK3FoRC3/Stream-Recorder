@@ -244,6 +244,20 @@ public class FindRecordingsTests
     }
 
     [Fact]
+    public async Task A_found_recording_is_marked_as_found_and_stays_so()
+    {
+        await using var kit = new EngineKit();
+        Make(Path.Combine(kit.Engine.RecordingsFolderPath, "DJ", $"DJ - {Stamp(new DateTime(2026, 5, 6, 21, 30, 15))}.ts"));
+
+        Assert.Equal(1, await kit.Engine.FindRecordingsAsync());
+        Assert.True(Assert.Single(kit.Engine.Recordings).Found);
+
+        var engine = await Fresh(kit);
+        Assert.True(Assert.Single(engine.Recordings).Found);
+        Assert.Contains("\"found\": true", kit.Read("history.json"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Find_ignores_what_is_not_a_finished_recording_of_this_app()
     {
         await using var kit = new EngineKit();

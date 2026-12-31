@@ -12,23 +12,30 @@ public sealed partial class RecorderEngine
     /// <summary>Recordings whose file is being removed right now. A repair or a silence cut does not start on them. Under _gate.</summary>
     private readonly HashSet<Guid> _removing = [];
 
+    /// <summary>Recordings whose clean-up check runs right now. Under _gate.</summary>
+    private readonly HashSet<Guid> _cleanupRunning = [];
+
     /// <summary>
     /// A recording may be done now: called where a recording can become final (the end of the recorder, a conversion or repair, a silence job).
-    /// Runs the clean-up check once, and only when the entry is Completed and no job of the app works on it any more.
+    /// Only when the entry is Completed and no job of the app works on it any more: a recording that just ended gets the clean-up check, once, and
+    /// after it the repeat check; an old one that was repaired or cut gets the repeat check only.
     /// </summary>
     private void OnRecordingFinal(Guid id)
     {
+        bool isNew;
         lock (_gate)
         {
-            if (!_cleanupPending.Contains(id)) return;
             var entry = _history.Find(e => e.Id == id);
             if (entry == null) { _cleanupPending.Remove(id); return; }
             if (entry.Status is RecordingStatus.Recording or RecordingStatus.Converting || _repairs.ContainsKey(id) || _cuts.ContainsKey(id))
                 return;   // a later job reports again
-            _cleanupPending.Remove(id);
+            isNew = _cleanupPending.Remove(id);
             if (entry.Status != RecordingStatus.Completed || _stopped) return;
+            if (isNew) _cleanupRunning.Add(id);
+            else if (_cleanupRunning.Contains(id)) return;   // the same end reported twice: the running check goes on to the repeat check
         }
-        Track(Task.Run(() => AutoCleanupAsync(id)));
+        if (isNew) Track(Task.Run(() => AutoCleanupAsync(id)));
+        else QueueRepeatCheck(id, isNew: false);
     }
 
     private async Task AutoCleanupAsync(Guid id)
@@ -43,6 +50,8 @@ public sealed partial class RecorderEngine
                 channel = entry == null ? null : _channels.Find(c => c.Id == entry.ChannelId);
             }
             if (entry == null) return;
+            // the stream was removed while it recorded: its own setting is gone with it, so the recording stays
+            if (channel == null) return;
             var settings = Settings;
             var (enabled, minutes) = ShortRecordingPolicy.Resolve(settings, channel);
             if (!enabled || entry.Status != RecordingStatus.Completed) return;
@@ -58,6 +67,11 @@ public sealed partial class RecorderEngine
         catch (Exception ex)
         {
             _log.Error($"Clean-up of a short recording failed: {ex.Message}");   // must never reach the recorder
+        }
+        finally
+        {
+            lock (_gate) _cleanupRunning.Remove(id);
+            QueueRepeatCheck(id, isNew: true);   // does nothing for a recording that was just removed
         }
     }
 
@@ -101,6 +115,7 @@ public sealed partial class RecorderEngine
         var gone = false;
         try
         {
+            StopRepeatRead(path);   // after _removing: no new read can start
             if (!File.Exists(path)) return false;
             if (toBin)
             {
@@ -133,6 +148,8 @@ public sealed partial class RecorderEngine
                 }
                 _removing.Remove(seen.Id);   // in the same lock as the removal: no repair or cut can slip in between
             }
+            if (gone) ForgetRepeats([seen.Id]);
+            else RequeueRepeatCheck(seen.Id);
         }
         AddActivity(ActivityLevel.Info, seen.ChannelName,
             $"{name}: {Display.Duration(TimeSpan.FromSeconds(seconds))}, shorter than {minutes} min, {(toBin ? "moved to the Recycle Bin" : "deleted")}");

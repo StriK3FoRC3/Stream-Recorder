@@ -21,6 +21,9 @@ public sealed class SettingRow : ContentControl
     public static readonly DependencyProperty BelowProperty = DependencyProperty.Register(
         nameof(Below), typeof(object), typeof(SettingRow), new PropertyMetadata(null));
 
+    public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(
+        nameof(IsCompact), typeof(bool), typeof(SettingRow), new PropertyMetadata(false));
+
     private static readonly DependencyPropertyKey IsLitPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(IsLit), typeof(bool), typeof(SettingRow), new PropertyMetadata(false));
 
@@ -38,6 +41,8 @@ public sealed class SettingRow : ContentControl
     public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
     public string Hint { get => (string)GetValue(HintProperty); set => SetValue(HintProperty, value); }
     public object? Below { get => GetValue(BelowProperty); set => SetValue(BelowProperty, value); }
+    /// <summary>A low row: the control stands beside label and hint instead of beside the label only. For rows that have no Below content.</summary>
+    public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
     public bool IsLit => (bool)GetValue(IsLitProperty);
     public bool HasSwitch => (bool)GetValue(HasSwitchProperty);
 

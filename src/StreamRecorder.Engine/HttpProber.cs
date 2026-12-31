@@ -33,14 +33,30 @@ internal sealed class HttpProber(HttpClient client) : IProber
 
     public async Task<ProbeResult> ProbeAsync(string url, CancellationToken ct)
     {
+        bool? atVrcdn = null;
+        var result = await CheckAsync(url, final => atVrcdn = VrcdnSlots.IsVrcdnHost(final), ct).ConfigureAwait(false);
+        return result with { AtVrcdn = atVrcdn };
+    }
+
+    /// <param name="responded">Told the address that answered, after redirects. It is not logged or shown.</param>
+    private async Task<ProbeResult> CheckAsync(string url, Action<Uri> responded, CancellationToken ct)
+    {
         try
         {
             using var headersCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             headersCts.CancelAfter(HeadersTimeout);
-            using var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url),
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            // HttpClient ignores the "user:pw@" of a link. Set on this request only: the client is shared, and a redirect drops the header.
+            if (request.RequestUri is { IsAbsoluteUri: true, UserInfo: { Length: > 0 } userInfo })
+                request.Headers.Authorization = BasicAuth(userInfo);
+            using var response = await client.SendAsync(request,
                 HttpCompletionOption.ResponseHeadersRead, headersCts.Token).ConfigureAwait(false);
 
+            if (response.RequestMessage?.RequestUri is { } final) responded(final);
+
             var code = (int)response.StatusCode;
+            if (code == 401)
+                return await ReadUnauthorizedAsync(response, ct).ConfigureAwait(false);
             if (code is < 200 or > 299)
                 return new ProbeResult(false, $"HTTP {code}");
             if (response.Content.Headers.ContentType?.MediaType?.Equals("text/html", StringComparison.OrdinalIgnoreCase) == true)
@@ -76,6 +92,31 @@ internal sealed class HttpProber(HttpClient client) : IProber
         catch (IOException)
         {
             return new ProbeResult(false, "Connection lost");
+        }
+    }
+
+    private static AuthenticationHeaderValue BasicAuth(string userInfo)
+    {
+        if (!userInfo.Contains(':')) userInfo += ":";   // a user name without a password: Basic always needs the colon
+        return new AuthenticationHeaderValue("Basic",
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Uri.UnescapeDataString(userInfo))));
+    }
+
+    private static async Task<ProbeResult> ReadUnauthorizedAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(ProbeText.ErrorBodyTimeout);
+            await using var body = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+            var buffer = new byte[ProbeText.MaxErrorBody];
+            var have = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cts.Token).ConfigureAwait(false);
+            return ProbeText.Unauthorized(System.Text.Encoding.ASCII.GetString(buffer, 0, have), "HTTP");
+        }
+        catch (Exception)
+        {
+            ct.ThrowIfCancellationRequested();
+            return ProbeText.Unauthorized("", "HTTP");   // the reason is extra: without it the status alone counts
         }
     }
 

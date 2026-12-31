@@ -10,9 +10,10 @@ public class SettingsDefaultsTests
     {
         var settings = new AppSettings();
         Assert.Equal(50, settings.MinFreeDiskGb);
-        Assert.Equal(30, settings.DirectCheckSeconds);
-        Assert.Equal("#6000FF", settings.AccentColor);
-        Assert.Equal("#CC00FF", settings.Accent2Color);
+        Assert.Equal(120, settings.DirectCheckSeconds);
+        Assert.Equal(120, settings.PageCheckSeconds);
+        Assert.Equal("#3A009C", settings.AccentColor);
+        Assert.Equal("#680091", settings.Accent2Color);
         Assert.False(settings.AnimatePatterns);
         Assert.False(settings.CutSilence);                 // silence cutting is opt-in
         Assert.Equal(120, settings.SilenceMinSeconds);     // 2 minutes
@@ -96,13 +97,34 @@ public class SettingsDefaultsTests
         Assert.Equal(-80, settings.SilenceThresholdDb);
     }
 
-    [Fact]
-    public void The_old_default_accent_is_migrated_to_the_new_default()
+    [Theory]
+    [InlineData("""{ "AccentColor": "#7200D3" }""")]                                  // no Color 2
+    [InlineData("""{ "AccentColor": "#7200D3", "Accent2Color": null }""")]
+    [InlineData("""{ "AccentColor": "#7200D3", "Accent2Color": "#cc00ff" }""")]       // the earlier default Color 2
+    public void The_old_default_accent_is_migrated_to_the_new_default(string json)
     {
-        var old = new AppSettings { AccentColor = "#7200D3", Accent2Color = null! };
-        var migrated = old.MigrateAccentDefaults();
+        var migrated = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json)!.MigrateAccentDefaults();
+        Assert.Equal("#3A009C", migrated.AccentColor);
+        Assert.Equal("#680091", migrated.Accent2Color);
+        Assert.True(migrated.AccentColorsMigrated);
+    }
+
+    [Theory]
+    [InlineData("""{ "AccentColor": "#6000FF" }""")]                                  // not migrated, no Color 2
+    [InlineData("""{ "AccentColor": "#6000FF", "Accent2Color": "#CC00FF" }""")]
+    [InlineData("""{ "AccentColor": "#6000FF", "Accent2Color": "#CC00FF", "AccentColorsMigrated": true }""")]
+    public void A_file_with_the_earlier_default_colors_keeps_them(string json)
+    {
+        var migrated = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json)!.MigrateAccentDefaults();
         Assert.Equal("#6000FF", migrated.AccentColor);
         Assert.Equal("#CC00FF", migrated.Accent2Color);
+    }
+
+    [Fact]
+    public void An_own_color_1_with_the_earlier_default_color_2_gets_the_turned_color()
+    {
+        var stored = new AppSettings { AccentColor = "#00FF88", Accent2Color = "#CC00FF" };
+        Assert.Equal("#00FFDD", stored.MigrateAccentDefaults().Accent2Color);
     }
 
     [Fact]
@@ -169,6 +191,37 @@ public class SettingsDefaultsTests
         Assert.Equal(expected, AppSettings.NormalizeHex(input));
 
     [Fact]
+    public void The_repeat_check_is_off_by_default_and_would_remove_from_90_percent()
+    {
+        var settings = new AppSettings();
+        Assert.False(settings.CheckRepeats);
+        Assert.False(settings.RemoveRepeats);
+        Assert.Equal(90, settings.RepeatRemovePercent);
+        Assert.True(settings.RepeatCountSameTracks);
+    }
+
+    [Theory]
+    [InlineData(int.MinValue, 50)]
+    [InlineData(0, 50)]
+    [InlineData(49, 50)]
+    [InlineData(50, 50)]
+    [InlineData(75, 75)]
+    [InlineData(100, 100)]
+    [InlineData(101, 100)]
+    [InlineData(int.MaxValue, 100)]
+    public async Task The_percent_to_remove_from_is_kept_between_50_and_100(int given, int expected)
+    {
+        await using var kit = new EngineKit();
+        kit.Engine.UpdateSettings(s => s with { RepeatRemovePercent = given });
+        Assert.Equal(expected, kit.Engine.Settings.RepeatRemovePercent);
+
+        // a stored file with a bad value is clamped when it is loaded
+        await kit.Engine.DisposeAsync();
+        File.WriteAllText(Path.Combine(kit.Paths.Data, "settings.json"), $$"""{ "RepeatRemovePercent": {{given}} }""");
+        Assert.Equal(expected, kit.Create().Settings.RepeatRemovePercent);
+    }
+
+    [Fact]
     public async Task Bad_accent_colors_fall_back_when_settings_are_saved()
     {
         await using var kit = new EngineKit();
@@ -178,8 +231,8 @@ public class SettingsDefaultsTests
 
         // An invalid Color 2 becomes Color 1 turned by 20 degrees; an invalid Color 1 becomes the default
         kit.Engine.UpdateSettings(s => s with { AccentColor = "nope", Accent2Color = "also nope" });
-        Assert.Equal("#6000FF", kit.Engine.Settings.AccentColor);
-        Assert.Equal(AccentMath.AutoColor2Hex("#6000FF"), kit.Engine.Settings.Accent2Color);
+        Assert.Equal("#3A009C", kit.Engine.Settings.AccentColor);
+        Assert.Equal("#750DA1", kit.Engine.Settings.Accent2Color);   // literal: the default Color 1, lifted and turned by 20 degrees
 
         // A null Color 2 (an old "auto" file) becomes an explicit colour and is never null
         kit.Engine.UpdateSettings(s => s with { AccentColor = "#00FF88", Accent2Color = null! });

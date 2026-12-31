@@ -7,8 +7,88 @@ public sealed partial class RecorderEngine
 {
     IRecorderBackend IChannelHost.Backend => _backend;
 
-    Task<ProbeResult> IChannelHost.ProbeAsync(Channel channel, CancellationToken ct) =>
-        _options.Probe != null ? _options.Probe(channel, Settings, ct) : _selector.ProbeAsync(channel, Settings, ct);
+    async Task<ProbeResult> IChannelHost.ProbeAsync(Channel channel, CancellationToken ct)
+    {
+        _urlCheck.Warm(channel.Url, channel.Recorder);   // streamlink did not answer yet: ask again (not for known links)
+        var result = await (_options.Probe != null ? _options.Probe(channel, Settings, ct) : _selector.ProbeAsync(channel, Settings, ct))
+            .ConfigureAwait(false);
+        if (result.AtVrcdn is { } atVrcdn) NoteRedirect(channel, atVrcdn);
+        return result;
+    }
+
+    /// <summary>A link on another host that redirects to VRCDN counts as a VRCDN channel. Kept in memory only.</summary>
+    private void NoteRedirect(Channel channel, bool atVrcdn)
+    {
+        if (VrcdnSlots.IsPaced(channel.Url)) return;   // a VRCDN link counts anyway
+        lock (_gate)
+        {
+            // not the answer for a removed channel, an edited link or a second link
+            if (!_channels.Any(c => c.Id == channel.Id && c.Url == channel.Url)) return;
+            if (!(atVrcdn ? _viaVrcdn.Add(channel.Id) : _viaVrcdn.Remove(channel.Id))) return;   // nothing new
+        }
+        RetimeChecks();
+    }
+
+    TimeSpan? IChannelHost.SlotWait(Channel channel)
+    {
+        lock (_gate)
+        {
+            var (index, count) = PacedPlace(channel.Id);
+            return index < 0 ? null : VrcdnSlots.Wait(_time.GetUtcNow() - _slotBase, DirectInterval, index, count);
+        }
+    }
+
+    void IChannelHost.CheckRefused(Channel channel)
+    {
+        if (!IsPaced(channel)) return;
+        int seconds, count;
+        var now = _time.GetUtcNow();
+        lock (_gate)
+        {
+            (seconds, count) = (Settings.DirectCheckSeconds, PacedPlace(channel.Id).Count);
+            // once per hour, and again after the user changed what it talks about
+            if (_refusedHint is { } last && now - last.At < RefusedHintEvery && last.Seconds == seconds && last.Count == count) return;
+            _refusedHint = (now, seconds, count);
+        }
+        AddActivity(ActivityLevel.Warning, null, $"VRCDN refuses the checks: too many requests. {VrcdnSlots.Advice(seconds, count)}");
+    }
+
+    private TimeSpan DirectInterval => TimeSpan.FromSeconds(Settings.DirectCheckSeconds);
+
+    private bool IsPaced(Channel channel)
+    {
+        bool redirects;
+        lock (_gate) redirects = _viaVrcdn.Contains(channel.Id);
+        return (redirects || VrcdnSlots.IsPaced(channel.Url)) && ((IChannelHost)this).Classify(channel) == SourceKind.Direct;
+    }
+
+    /// <summary>VRCDN counts only channels that are checked by themselves: the ones with auto-record on.</summary>
+    private bool TakesPlace(Channel channel) => channel.AutoRecord && IsPaced(channel);
+
+    /// <summary>The place of a channel among the paced ones with auto-record on, in list order (-1: none). Caller holds the lock.</summary>
+    private (int Index, int Count) PacedPlace(Guid id)
+    {
+        int index = -1, count = 0;
+        foreach (var channel in _channels)
+        {
+            if (!TakesPlace(channel)) continue;
+            if (channel.Id == id) index = count;
+            count++;
+        }
+        return (index, count);
+    }
+
+    /// <summary>The check interval or the list changed: waiting VRCDN channels move to their new times.</summary>
+    private void RetimeChecks()
+    {
+        lock (_gate)
+        {
+            // also forgotten here: a change that is taken back before the next refusal counts too
+            if (_refusedHint is { } last && (last.Seconds != Settings.DirectCheckSeconds || last.Count != _channels.Count(TakesPlace)))
+                _refusedHint = null;
+        }
+        foreach (var worker in Workers()) worker.Retime();
+    }
 
     SourceKind IChannelHost.Classify(Channel channel)
     {
@@ -114,6 +194,7 @@ public sealed partial class RecorderEngine
                 _history.RemoveAll(e => e.Id == ticket.Id);
                 SaveHistory();
             }
+            ForgetRepeats([ticket.Id]);   // a keep mark set while it ran
             Fire(RecordingsChanged);
             if (stop == StopReason.None && result.LastError != null)
                 AddActivity(ActivityLevel.Warning, channel.Name, $"Could not record: {result.LastError}");
@@ -126,10 +207,13 @@ public sealed partial class RecorderEngine
         // "Cut silence after recording": every recording that ends is cut, also one the user stopped. A .ts file cannot be cut. A closing app does not start new work.
         var cut = Settings.CutSilence && ticket.Format != OutputFormat.Ts && !IsStopping;
         var busy = convert || cut;
+        duration = result.DataDuration ?? duration;   // a stall at the end is not part of the recording
+        bool removed;   // RemoveChannel stops the worker like a closing app does
+        lock (_gate) removed = !_stopped && !_channels.Any(c => c.Id == channel.Id);
         var ended = Modify(ticket.Id, e => e with
         {
             EndedUtc = _time.GetUtcNow().UtcDateTime, DurationSeconds = duration.TotalSeconds, SizeBytes = size,
-            Note = EndNote(result, stop, ticket),
+            Note = EndNote(result, stop, ticket, removed),
             Status = busy ? RecordingStatus.Converting : RecordingStatus.Completed,
             Format = convert ? ticket.Format : RecordingFormats.FromPath(ticket.FilePath),
             BusyText = cut ? CuttingText : null,
@@ -159,22 +243,22 @@ public sealed partial class RecorderEngine
     }
 
     /// <summary>The history note: how it ended, which link when it was not the one the user entered, and the interruptions.</summary>
-    private static string EndNote(SessionResult result, StopReason stop, RecordingTicket ticket)
+    private static string EndNote(SessionResult result, StopReason stop, RecordingTicket ticket, bool removed)
     {
         var link = ticket.FromAlternate ? "HTTP" : ticket.TookOverFrom != null ? "RTSP" : null;
-        var note = link == null ? EndNote(result, stop)
+        var note = link == null ? EndNote(result, stop, removed)
             : stop == StopReason.None && result.End == SessionEnd.StreamEnded ? $"Recorded from the {link} link"
-            : $"{EndNote(result, stop)}, from the {link} link";
+            : $"{EndNote(result, stop, removed)}, from the {link} link";
         return result.Reconnects == 0 ? note
             : $"{note}. Connection was interrupted {(result.Reconnects == 1 ? "1 time" : $"{result.Reconnects} times")}, short gaps in the file";
     }
 
-    private static string EndNote(SessionResult result, StopReason stop) => stop switch
+    private static string EndNote(SessionResult result, StopReason stop, bool removed) => stop switch
     {
         StopReason.User => "Stopped by you",
         StopReason.DiskFull => "Stopped: disk almost full",
         StopReason.LinkChanged => "Stopped: the link was changed",
-        StopReason.Shutdown => "Stopped: the app was closed",
+        StopReason.Shutdown => removed ? "Stopped: the stream was removed" : "Stopped: the app was closed",
         _ => result.End switch
         {
             SessionEnd.StreamEnded => "Stream ended",
@@ -183,17 +267,29 @@ public sealed partial class RecorderEngine
         },
     };
 
-    void IChannelHost.WentLive(Channel channel)
+    /// <summary>"last live": set when a live period starts and again when it ends.</summary>
+    private void NoteLastLive(Guid id)
     {
         lock (_gate)
         {
-            var index = _channels.FindIndex(c => c.Id == channel.Id);
+            var index = _channels.FindIndex(c => c.Id == id);
             if (index >= 0)
             {
                 _channels[index] = _channels[index] with { LastLiveUtc = _time.GetUtcNow().UtcDateTime };
                 SaveChannels(debounced: true);
             }
         }
+    }
+
+    void IChannelHost.LiveEnded(Channel channel)
+    {
+        NoteLastLive(channel.Id);
+        Fire(ChannelsChanged);
+    }
+
+    void IChannelHost.WentLive(Channel channel)
+    {
+        NoteLastLive(channel.Id);
         Fire(ChannelsChanged);
         AddActivity(ActivityLevel.Info, channel.Name, "is live");
         if (Settings.NotifyOnLive)

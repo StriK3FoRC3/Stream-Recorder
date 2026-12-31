@@ -12,6 +12,7 @@ public sealed record Channel
     public DateTime? LastLiveUtc { get; init; }          // updated by the engine
     public bool? RemoveShortOverride { get; init; }      // null = use the global "remove short recordings" switch
     public int? ShortMinutesOverride { get; init; }      // null = use the global minimum minutes; clamp 1..600
+    public bool NameIsOnlyLink { get; init; }            // set by the engine: the name only said where the link led (server, kind of page) when the link was changed, so it still names nobody
 }
 
 /// <summary>A recording that the clean-up would remove: shorter than the limit of its stream.</summary>
@@ -26,7 +27,11 @@ public sealed record RecordingProgress(Guid RecordingId, string FilePath, DateTi
 
 /// <summary>Current state of one channel.</summary>
 public sealed record ChannelStatus(Guid ChannelId, ChannelState State, bool IsChecking, string? Detail,
-    DateTime? LastCheckedUtc, DateTime? LiveSinceUtc, DateTime? NextCheckUtc, RecordingProgress? Recording);
+    DateTime? LastCheckedUtc, DateTime? LiveSinceUtc, DateTime? NextCheckUtc, RecordingProgress? Recording)
+{
+    /// <summary>The <see cref="Detail"/> of a channel that is not checked because its auto-record switch is off.</summary>
+    public const string NotCheckedDetail = "Not checked, auto-record is off";
+}
 
 /// <summary>One recording in the history.</summary>
 public sealed record RecordingEntry
@@ -42,6 +47,8 @@ public sealed record RecordingEntry
     public OutputFormat Format { get; init; }
     public RecordingStatus Status { get; init; }
     public string? Note { get; init; }                   // "Stream ended", "Stopped by you", error text, "Not converted"
+    public bool Found { get; init; }                     // added by "Find recordings" (stored)
+    public bool DjUnknown { get; init; }                 // found under a name that names nobody: whose recording it is, is not known (stored)
     public bool FileMissing { get; init; }               // computed on load / refresh, not stored
     public string? BusyText { get; init; }               // what post-processing does now ("Cutting silence"); only while Converting, not stored
 }
@@ -54,8 +61,9 @@ public sealed record AppSettings
     public OutputFormat Format { get; init; } = OutputFormat.Mkv;
     public bool FolderPerChannel { get; init; } = true;
     public string FileNamePattern { get; init; } = "{name} - {date} {time}";
-    public int DirectCheckSeconds { get; init; } = 30;    // clamp 5..600
-    public int PageCheckSeconds { get; init; } = 60;      // clamp 30..900
+    // 120 by default: VRCDN refuses all checks when too many different names are asked in a short time
+    public int DirectCheckSeconds { get; init; } = 120;   // clamp 5..600
+    public int PageCheckSeconds { get; init; } = 120;     // clamp 30..900
     public LiveCheckMode LiveCheck { get; init; } = LiveCheckMode.Fast;
     public bool AutoRecordEnabled { get; init; } = true;  // master switch
     public bool AutoRecordNewChannels { get; init; } = true;
@@ -85,6 +93,13 @@ public sealed record AppSettings
     public int ShortRecordingMinutes { get; init; } = 5;                   // the limit in minutes, clamp 1..600
     public bool ShortRecordingsToRecycleBin { get; init; } = true;         // true = Recycle Bin, false = deleted for good
 
+    public bool CheckRepeats { get; init; } = false;          // check a recording when it is finished
+    public bool RemoveRepeats { get; init; } = false;         // move a NEW repeat to the Recycle Bin (only works while CheckRepeats is on)
+    public int RepeatRemovePercent { get; init; } = 90;       // 50 to 100
+    public bool RepeatCountSameTracks { get; init; } = true;  // false: only the very same audio counts
+    public const int RepeatPercentLow = 50;
+    public const int RepeatPercentHigh = 100;
+
     public const int ShortMinutesLow = 1;
     public const int ShortMinutesHigh = 600;
     public const int SilenceMinSecondsLow = 10;
@@ -92,13 +107,17 @@ public sealed record AppSettings
     public const int SilenceThresholdDbLow = -80;
     public const int SilenceThresholdDbHigh = -20;
 
-    // The same defaults as OVR Space Control (DefaultAccentRgb 0x6000FF, DefaultAccent2Rgb 0xCC00FF, AnimatePatterns off).
-    public const string DefaultAccentColor = "#6000FF";
-    public const string DefaultAccent2Color = "#CC00FF";
+    // This app's own default colours; AnimatePatterns off as in OVR Space Control.
+    public const string DefaultAccentColor = "#3A009C";
+    public const string DefaultAccent2Color = "#680091";
     public const bool DefaultAnimatePatterns = false;
 
-    /// <summary>The colours of the first versions of this app: a stored file that still has exactly these was never customized.</summary>
+    /// <summary>The colour of the first versions of this app: a stored file that still has exactly this was never customized.</summary>
     public const string OldDefaultAccentColor = "#7200D3";
+
+    /// <summary>The defaults before the current ones (OVR Space Control's). Only the migration of old files needs them.</summary>
+    public const string EarlierDefaultAccentColor = "#6000FF";
+    public const string EarlierDefaultAccent2Color = "#CC00FF";
 
     /// <summary>
     /// A stored file that still has the old default (Color 1 "#7200D3" with no Color 2) gets the new default colours.
@@ -107,11 +126,16 @@ public sealed record AppSettings
     public AppSettings MigrateAccentDefaults()
     {
         if (AccentColorsMigrated) return this;   // one-shot: a later own choice of the old colour is kept
-        var color2IsDefault = string.Equals(Accent2Color, DefaultAccent2Color, StringComparison.OrdinalIgnoreCase);
-        if (string.Equals(AccentColor, OldDefaultAccentColor, StringComparison.OrdinalIgnoreCase) && (string.IsNullOrEmpty(Accent2Color) || color2IsDefault))
+        static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        // A file without Color 2 reads as the property default; an older one may hold the earlier default magenta.
+        var color2IsDefault = Same(Accent2Color, DefaultAccent2Color) || Same(Accent2Color, EarlierDefaultAccent2Color);
+        if (Same(AccentColor, OldDefaultAccentColor) && (string.IsNullOrEmpty(Accent2Color) || color2IsDefault))
             return this with { AccentColor = DefaultAccentColor, Accent2Color = DefaultAccent2Color, AccentColorsMigrated = true };
-        // An older file without Color 2 reads as the new default magenta; with an own Color 1 it gets the colour it showed before: Color 1 with the hue turned by 20 degrees.
-        if (color2IsDefault && !string.Equals(AccentColor, DefaultAccentColor, StringComparison.OrdinalIgnoreCase))
+        // The earlier default Color 1 keeps the magenta it showed before.
+        if (color2IsDefault && Same(AccentColor, EarlierDefaultAccentColor))
+            return this with { Accent2Color = EarlierDefaultAccent2Color, AccentColorsMigrated = true };
+        // With an own Color 1 the file gets the colour it showed before: Color 1 with the hue turned by 20 degrees.
+        if (color2IsDefault && !Same(AccentColor, DefaultAccentColor))
             return this with { Accent2Color = AccentMath.AutoColor2Hex(AccentColor), AccentColorsMigrated = true };
         return this with { AccentColorsMigrated = true };
     }
@@ -152,3 +176,55 @@ public sealed record LinkInfo(bool IsValid, string? Error, string Label, SourceK
 
 /// <summary>An error whose message is shown to the user as is.</summary>
 public sealed class UserInputException(string message) : Exception(message);
+
+/// <summary>A stretch of a recording, as a share of its length (0 to 1).</summary>
+public sealed record RepeatSpan(double Start, double End, RepeatSpanKind Kind);
+
+/// <summary>An earlier recording of the same DJ that holds some of the same audio. SameRecording: the very same audio; false: the same tracks in a new mix.</summary>
+public sealed record RepeatOrigin(Guid RecordingId, DateTime StartedUtc, string FileName, double Seconds, bool SameRecording);
+
+/// <summary>What the repeat check knows about one recording.</summary>
+public sealed record RepeatInfo
+{
+    public Guid RecordingId { get; init; }
+    public RepeatState State { get; init; }
+    public double Percent { get; init; }          // 0 to 100: how much of it was played before in EARLIER recordings of the same DJ, counted the way the settings say
+    public double RepeatedSeconds { get; init; }  // the seconds behind Percent
+    public double WithinSeconds { get; init; }    // plays again inside this same recording; not part of Percent
+    public double LoopSeconds { get; init; }      // waiting loop; not counted
+    public IReadOnlyList<RepeatSpan> Spans { get; init; } = [];
+    public IReadOnlyList<RepeatOrigin> Origins { get; init; } = [];   // biggest first
+    public bool Keep { get; init; }               // the user said: never remove this one automatically
+    public string? Problem { get; init; }         // set when State is Failed
+    public DateTime? CheckedUtc { get; init; }
+}
+
+/// <summary>Where the repeat check is now.</summary>
+public sealed record RepeatScanStatus(bool Running, int Done, int Total, string? CurrentFile, DateTime? LastFinishedUtc, string? Problem);
+
+/// <summary>When a recording counts as a repeat. The UI and the engine use the same limits.</summary>
+public static class RepeatRules
+{
+    public const double MinSeconds = 180;                       // below this nothing counts as a repeat
+    public const double PartlyPercent = 15, MostlyPercent = 40, RepeatPercent = 75;
+
+    public static RepeatGrade Grade(double percent, double repeatedSeconds)
+    {
+        // written with >= only: a number that is not a number then counts as new
+        if (!(repeatedSeconds >= MinSeconds)) return RepeatGrade.New;
+        if (percent >= RepeatPercent) return RepeatGrade.Repeat;
+        if (percent >= MostlyPercent) return RepeatGrade.Mostly;
+        return percent >= PartlyPercent ? RepeatGrade.Partly : RepeatGrade.New;
+    }
+
+    /// <summary>True when the clean-up may move this recording to the Recycle Bin.</summary>
+    public static bool MayRemove(RepeatInfo info, int removePercent) =>
+        info.State == RepeatState.Checked && !info.Keep && Grade(info.Percent, info.RepeatedSeconds) != RepeatGrade.New && info.Percent >= removePercent;
+
+    /// <summary>
+    /// A .ts file added by "Find recordings". The repeat check never removes it: its length is only what the file says, and new sound can hide
+    /// in it (a sender that came back).
+    /// </summary>
+    public static bool IsFoundTs(RecordingEntry entry) =>
+        entry.Found && Path.GetExtension(entry.FilePath).Equals(".ts", StringComparison.OrdinalIgnoreCase);
+}

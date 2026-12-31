@@ -7,6 +7,12 @@ namespace StreamRecorder.Engine;
 /// <param name="Reason">Why the file could not be moved. Null when it was.</param>
 internal sealed record RecycleOutcome(bool Moved, string? Reason = null);
 
+/// <summary>A file as it is now. Two paths with the same volume and number are one file.</summary>
+internal readonly record struct FileMark(uint Volume, ulong Number, long Size, long Written)
+{
+    public bool IsSameFile(FileMark other) => Volume == other.Volume && Number == other.Number;
+}
+
 /// <summary>Puts a file into the Recycle Bin. It never deletes a file for good: whatever goes wrong, the file stays.</summary>
 internal interface IRecycleBin
 {
@@ -126,6 +132,22 @@ internal sealed class SafeRecycleBin : IRecycleBin
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return 0;
+        }
+    }
+
+    /// <summary>Which file the path leads to, with its size and write time. Null when it is not there or cannot be read.</summary>
+    internal static FileMark? Mark(string path)
+    {
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (!GetFileInformationByHandle(handle.DangerousGetHandle(), out var info)) return null;
+            return new FileMark(info.VolumeSerialNumber, (ulong)info.FileIndexHigh << 32 | info.FileIndexLow, (long)info.FileSizeHigh << 32 | info.FileSizeLow,
+                (long)info.LastWriteTime.dwHighDateTime << 32 | (uint)info.LastWriteTime.dwLowDateTime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
         }
     }
 

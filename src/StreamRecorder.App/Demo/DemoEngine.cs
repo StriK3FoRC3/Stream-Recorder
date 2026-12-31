@@ -65,21 +65,21 @@ public sealed class DemoEngine : IRecorderEngine
         var c6 = Add("DJ Nebula", "https://stream.vrcdn.live/live/nebula.live.ts", true, now.AddDays(-9), now.AddHours(-30));
         var c7 = Add("Static Fox", "rtsp://stream.vrcdn.live/live/staticfox", true, now.AddMinutes(-2), null);
         var c8 = Add("sunset_sets", "https://www.twitch.tv/sunset_sets", true, now.AddDays(-6), null);
-        var c9 = Add("Lofi Girl", "https://www.youtube.com/@LofiGirl", false, now.AddDays(-6), now.AddMinutes(-40));
+        var c9 = Add("Lofi Girl", "https://www.youtube.com/@LofiGirl", true, now.AddDays(-6), now.AddMinutes(-40));
 
         var moonwaveRec = Entry(c0, now.AddMinutes(-83).AddSeconds(-45), null, 0, 0, OutputFormat.Mkv, RecordingStatus.Recording, null);
         var velvetRec = Entry(c1, now.AddMinutes(-12).AddSeconds(-8), null, 0, 0, OutputFormat.Mkv, RecordingStatus.Recording, null);
         Rec(c0, ChannelState.Recording, moonwaveRec.StartedUtc, 5800, "1080p60 · H.264 · AAC", moonwaveRec.Id);
         Rec(c1, ChannelState.Recording, velvetRec.StartedUtc, 4200, "720p30 · H.264 · AAC", velvetRec.Id);
         _listening = new ListenStatus(c0.Id, ListenState.Playing, null);   // so the listen bar shows in the screenshots
-        Set(c2, ChannelState.Live, null, now.AddMinutes(-7));
+        _status[c2.Id] = NotChecked(c2.Id);
         Set(c3, ChannelState.Starting, "Connecting…", now.AddSeconds(-5));
         Set(c4, ChannelState.Stopping, null, now.AddMinutes(-95));
         Set(c5, ChannelState.Offline, "HTTP 401");
         Set(c6, ChannelState.Error, "FFmpeg exited with code 1: Connection refused");
         _status[c7.Id] = new ChannelStatus(c7.Id, ChannelState.Unknown, true, null, null, null, null, null);
         Set(c8, ChannelState.Offline, "Offline");
-        Set(c9, ChannelState.Live, null, now.AddMinutes(-40));
+        Set(c9, ChannelState.Live, "Stopped by you", now.AddMinutes(-40));
 
         _recordings.Add(moonwaveRec);
         _recordings.Add(velvetRec);
@@ -95,7 +95,7 @@ public sealed class DemoEngine : IRecorderEngine
         _recordings.Add(Entry(c1, now.AddDays(-9), now.AddDays(-9).AddHours(1), 3_900, 1_400_000_000, OutputFormat.Mkv, RecordingStatus.Completed, "Not converted: disk was full"));
 
         Log(now.AddHours(-2), ActivityLevel.Info, null, "Stream Recorder started");
-        Log(now.AddHours(-2), ActivityLevel.Info, null, "Watching 10 streams");
+        Log(now.AddHours(-2), ActivityLevel.Info, null, "Watching 9 streams");
         Log(now.AddMinutes(-95), ActivityLevel.Success, "TurboTheRaccoon", "Recording started");
         Log(now.AddMinutes(-84), ActivityLevel.Success, "Moonwave", "Moonwave is live");
         Log(now.AddMinutes(-84), ActivityLevel.Success, "Moonwave", "Recording started");
@@ -103,12 +103,19 @@ public sealed class DemoEngine : IRecorderEngine
         Log(now.AddMinutes(-30), ActivityLevel.Warning, "DJ Nebula", "Connection lost, retrying in 10 s");
         Log(now.AddMinutes(-25), ActivityLevel.Error, "DJ Nebula", "Could not start recording: Connection refused");
         Log(now.AddMinutes(-12), ActivityLevel.Success, "VelvetPaws", "Recording started");
-        Log(now.AddMinutes(-7), ActivityLevel.Info, "Pixel`", "Pixel` is live (auto-record is off for this stream)");
         Log(now.AddMinutes(-5), ActivityLevel.Info, "TurboTheRaccoon", "Stopping recording");
         Log(now.AddMinutes(-5), ActivityLevel.Success, "Kiki ^ᆺ^", "Recording ended (2:05:00, 3.1 GB)");
         Log(now.AddMinutes(-3), ActivityLevel.Warning, null, "Free disk space is getting low");
+        // long on purpose: the screenshot shows how a message wraps
+        Log(now.AddMinutes(-2), ActivityLevel.Error, "DJ Nebula",
+            "Recording does not start: [out#0/matroska @ 000001c2a5f3b040] Terminating thread with error: Invalid data found when processing input");
         Log(now.AddMinutes(-1), ActivityLevel.Error, "DJ Nebula", "FFmpeg exited with code 1");
+
+        SeedRepeats();
     }
+
+    private static ChannelStatus NotChecked(Guid id) =>
+        new(id, ChannelState.Unknown, false, ChannelStatus.NotCheckedDetail, null, null, null, null);
 
     private Channel Add(string name, string url, bool auto, DateTime added, DateTime? lastLive, RecorderChoice recorder = RecorderChoice.Auto)
     {
@@ -241,7 +248,7 @@ public sealed class DemoEngine : IRecorderEngine
             if (_channels.Any(c => string.Equals(c.Url, url, StringComparison.OrdinalIgnoreCase)))
                 throw new UserInputException("This link is already in the list.");
             ch = Add(name, url, autoRecord, DateTime.UtcNow, null, recorder);
-            _status[ch.Id] = new ChannelStatus(ch.Id, ChannelState.Unknown, true, null, null, null, null, null);
+            _status[ch.Id] = autoRecord ? new ChannelStatus(ch.Id, ChannelState.Unknown, true, null, null, null, null, null) : NotChecked(ch.Id);
         }
         ChannelsChanged?.Invoke();
         return ch;
@@ -415,6 +422,98 @@ public sealed class DemoEngine : IRecorderEngine
     public void ClearActivity()
     {
         lock (_gate) _activity.Clear();
+    }
+
+    // ---- repeats (sample results, all in memory) ----
+
+    private readonly Dictionary<Guid, RepeatInfo> _repeats = [];
+    private bool _repeatRunning;
+
+    public event Action? RepeatsChanged;
+    public IReadOnlyList<RepeatInfo> Repeats { get { lock (_gate) return [.. _repeats.Values]; } }
+    public RepeatScanStatus RepeatScan
+    {
+        get
+        {
+            lock (_gate)
+                return new RepeatScanStatus(_repeatRunning, _repeats.Values.Count(r => r.State == RepeatState.Checked), _repeats.Count, null, null, null);
+        }
+    }
+
+    public void CheckRepeatsNow() => SetRepeatRunning(true);
+
+    public void StopRepeatCheck() => SetRepeatRunning(false);
+
+    private void SetRepeatRunning(bool running)
+    {
+        lock (_gate) _repeatRunning = running;
+        RepeatsChanged?.Invoke();
+    }
+
+    public void SetRepeatKeep(Guid recordingId, bool keep)
+    {
+        lock (_gate)
+            _repeats[recordingId] = _repeats.GetValueOrDefault(recordingId, new RepeatInfo { RecordingId = recordingId }) with { Keep = keep };
+        RepeatsChanged?.Invoke();
+    }
+
+    public Task<IReadOnlyList<Guid>> FindRepeatsToRemoveAsync()
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<Guid>>([.. _recordings.Select(r => r.Id)
+                .Where(id => _repeats.TryGetValue(id, out var info) && RepeatRules.MayRemove(info, _settings.RepeatRemovePercent))]);
+    }
+
+    public Task<int> CountRepeatsToCheckAgainAsync() => Task.FromResult(0);
+
+    /// <summary>Demo: the entries leave the sample list; there are no files.</summary>
+    public Task<CleanupResult> RemoveRepeatsAsync(IReadOnlyCollection<Guid> ids)
+    {
+        int removed;
+        lock (_gate) removed = _recordings.RemoveAll(r => ids.Contains(r.Id));
+        RecordingsChanged?.Invoke();
+        RepeatsChanged?.Invoke();
+        return Task.FromResult(new CleanupResult(removed, ids.Count - removed));
+    }
+
+    /// <summary>One result for every finished sample recording: each grade, a kept one, one being checked and one that could only be read in part.</summary>
+    private void SeedRepeats()
+    {
+        var finished = _recordings.Where(r => r.Status is not (RecordingStatus.Recording or RecordingStatus.Converting)).ToList();
+        Guid Of(string channel) => finished.First(r => r.ChannelName == channel).Id;
+
+        Sample(Of("Kiki ^ᆺ^"), 98, 7_350, within: 240, loop: 420,
+            [new(0.0, 0.88, RepeatSpanKind.Earlier), new(0.88, 0.94, RepeatSpanKind.Loop), new(0.94, 0.97, RepeatSpanKind.Within), new(0.97, 1.0, RepeatSpanKind.Earlier)],
+            Origin(Of("Kiki ^ᆺ^"), 1, 12_300, true), Origin(Of("Kiki ^ᆺ^"), 3, 3_600, true), Origin(Of("Kiki ^ᆺ^"), 8, 1_500, false));
+        Sample(Of("TurboTheRaccoon"), 64, 4_480, within: 900, loop: 0,
+            [new(0.05, 0.3, RepeatSpanKind.Earlier), new(0.42, 0.81, RepeatSpanKind.Earlier), new(0.85, 0.98, RepeatSpanKind.Within)],
+            Origin(Of("TurboTheRaccoon"), 7, 4_480, false));
+        Sample(Of("Moonwave"), 22, 2_420, within: 0, loop: 600,
+            [new(0.0, 0.055, RepeatSpanKind.Loop), new(0.6, 0.82, RepeatSpanKind.Earlier)],
+            Origin(Of("Moonwave"), 2, 2_420, true));
+        Sample(Of("Lofi Girl"), 91, 6_550, within: 0, loop: 0,
+            [new(0.02, 0.93, RepeatSpanKind.Earlier)],
+            Origin(Of("Lofi Girl"), 1, 6_550, true), Origin(Of("Lofi Girl"), 5, 2_000, true));
+        Sample(Of("captain bass"), 0, 0, within: 0, loop: 0, []);
+        Sample(Of("VelvetPaws"), 0, 0, within: 900, loop: 0, [new(0.7, 0.93, RepeatSpanKind.Within)]);
+        _repeats[Of("Lofi Girl")] = _repeats[Of("Lofi Girl")] with { Keep = true };
+        _repeats[Of("DJ Nebula")] = new RepeatInfo { RecordingId = Of("DJ Nebula"), State = RepeatState.Checking };
+        _repeats[Of("sunset_sets")] = new RepeatInfo { RecordingId = Of("sunset_sets"), State = RepeatState.Failed, Problem = "Only the first 0:00:12 of 0:00:40 could be read." };
+    }
+
+    private void Sample(Guid id, double percent, double seconds, double within, double loop, RepeatSpan[] spans, params RepeatOrigin[] origins) =>
+        _repeats[id] = new RepeatInfo
+        {
+            RecordingId = id, State = RepeatState.Checked, Percent = percent, RepeatedSeconds = seconds, WithinSeconds = within, LoopSeconds = loop,
+            Spans = spans, Origins = origins, CheckedUtc = DateTime.UtcNow,
+        };
+
+    /// <summary>An earlier recording of the same DJ, some days before the sample one. It does not have to be in the sample list.</summary>
+    private RepeatOrigin Origin(Guid of, int daysBefore, double seconds, bool same)
+    {
+        var entry = _recordings.First(r => r.Id == of);
+        var started = entry.StartedUtc.AddDays(-daysBefore);
+        return new RepeatOrigin(Guid.NewGuid(), started, $"{entry.ChannelName} - {started.ToLocalTime():yyyy-MM-dd HH-mm-ss}.mkv", seconds, same);
     }
 
     public Task RefreshToolsAsync()

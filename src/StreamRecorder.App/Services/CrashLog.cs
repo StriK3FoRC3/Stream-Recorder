@@ -1,10 +1,10 @@
 using System.IO;
-using System.Text.RegularExpressions;
+using StreamRecorder.Engine;
 
 namespace StreamRecorder.App.Services;
 
 /// <summary>Writes unhandled exceptions to logs\crash.log next to the exe. Never throws.</summary>
-public static partial class CrashLog
+public static class CrashLog
 {
     private static readonly object Gate = new();
 
@@ -13,7 +13,7 @@ public static partial class CrashLog
         try
         {
             var folder = Path.Combine(AppContext.BaseDirectory, "logs");
-            var text = Credentials().Replace(ex.ToString(), "://***@");
+            var text = LinkMask.Credentials(ex.ToString());   // user:pass@ in a link must never reach a file
             lock (Gate)
             {
                 Directory.CreateDirectory(folder);
@@ -25,8 +25,4 @@ public static partial class CrashLog
             // nothing left to report to
         }
     }
-
-    // user:pass@ in a link must never reach a file
-    [GeneratedRegex(@"://[^/\s@]+@")]
-    private static partial Regex Credentials();
 }

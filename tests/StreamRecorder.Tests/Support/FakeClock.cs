@@ -23,6 +23,24 @@ internal sealed class FakeClock : TimeProvider
         }
     }
 
+    /// <summary>How many timers wait for a time that is still ahead: with several workers, one each when all are parked.</summary>
+    public int PendingTimers
+    {
+        get
+        {
+            lock (_gate) return _timers.Count(t => t.Due > _now);
+        }
+    }
+
+    /// <summary>When the next timer falls due (null: none).</summary>
+    public DateTimeOffset? NextDue
+    {
+        get
+        {
+            lock (_gate) return _timers.Count == 0 ? null : _timers.Min(t => t.Due);
+        }
+    }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new FakeTimer(this, callback, state);

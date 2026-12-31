@@ -26,3 +26,12 @@ public enum NotificationKind { WentLive, RecordingStarted, RecordingEnded, Probl
 
 /// <summary>Whether the user hears a recording. Waiting: the recording ended and may come back.</summary>
 public enum ListenState { Off, Starting, Playing, Waiting }
+
+/// <summary>Where one recording is in the repeat check.</summary>
+public enum RepeatState { NotChecked, Waiting, Checking, Checked, Failed }
+
+/// <summary>Why a stretch repeats. Earlier: played in an earlier recording. Within: plays again inside this one. Loop: a waiting loop.</summary>
+public enum RepeatSpanKind { Earlier, Within, Loop }
+
+/// <summary>How much of a recording was played before.</summary>
+public enum RepeatGrade { New, Partly, Mostly, Repeat }

@@ -196,8 +196,16 @@ public partial class App : Application
         e.Handled = true;
     }
 
-    // Nothing is stopped here: the logoff can still be cancelled after this query. When it really ends, WPF shuts down
-    // (MainWindow lets itself close then) and OnExit stops the recordings.
+    // Windows logoff or shutdown: WPF closes the windows right after this, so the window must not hide or ask then.
+    // Its place is saved first. Nothing is stopped here, OnExit does that.
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (e.Cancel || _window is null) return;
+        _window.SavePlacement();
+        _window.AllowClose();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         // Windows gives a few seconds: stop the recordings cleanly so their files are complete (a no-op after a normal exit).

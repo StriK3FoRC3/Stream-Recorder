@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     public DialogService Dialogs { get; }
     public StreamsViewModel Streams { get; }
     private readonly RecordingsViewModel _recordings;
+    private readonly RepeatsViewModel _repeats;
     private readonly ActivityViewModel _activity;
     private readonly SettingsViewModel _settings;
 
@@ -43,11 +44,13 @@ public partial class MainWindow : Window
         Dialogs = new DialogService(OverlayHost);
         Streams = new StreamsViewModel(engine, Dialogs, shell, Pictures);
         _recordings = new RecordingsViewModel(engine, Dialogs, shell);
+        _repeats = new RepeatsViewModel(engine, Dialogs, shell);
         _activity = new ActivityViewModel(engine, shell);
         _settings = new SettingsViewModel(engine, Dialogs, shell);
 
         ViewModel.AddTab(new TabItem("Streams", "Streams", (Geometry)FindResource("IconBroadcast"), () => new StreamsPage(Streams)));
         ViewModel.AddTab(new TabItem("Recordings", "Recordings", (Geometry)FindResource("IconFolder"), () => new RecordingsPage(_recordings)));
+        ViewModel.AddTab(new TabItem("Repeats", "Repeats", (Geometry)FindResource("IconRepeat"), () => new RepeatsPage(_repeats)));
         ViewModel.AddTab(new TabItem("Activity", "Activity", (Geometry)FindResource("IconList"), () => new ActivityPage(_activity)));
         ViewModel.AddTab(new TabItem("Settings", "Settings", (Geometry)FindResource("IconGear"), () => new SettingsPage(_settings)));
         ViewModel.PropertyChanged += OnViewModelChanged;
@@ -64,6 +67,7 @@ public partial class MainWindow : Window
         {
             Streams.Dispose();
             _recordings.Dispose();
+            _repeats.Dispose();
             _activity.Dispose();
             _settings.Dispose();
             ViewModel.Dispose();
@@ -131,7 +135,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_forceClose || Application.Current.Dispatcher.HasShutdownStarted) return;   // the second one: Windows is ending the session
+        if (_forceClose) return;   // exit flow, screenshots, or Windows ending the session (App.OnSessionEnding)
         e.Cancel = true;
         if (_exiting) return;
         if (Tray is not null && _engine.Settings.CloseToTray)
@@ -201,28 +205,40 @@ public partial class MainWindow : Window
     /// <summary>Applies the saved size and position. A position that is no longer on any screen is replaced by the centre of the main screen.</summary>
     public void RestorePlacement(AppSettings settings)
     {
-        var area = SystemParameters.WorkArea;
-        Width = Math.Min(Math.Max(settings.WindowWidth, MinWidth), area.Width);
-        Height = Math.Min(Math.Max(settings.WindowHeight, MinHeight), area.Height);
+        var area = SystemParameters.WorkArea;   // the main screen only
+        // the whole desktop is the limit: a second screen can be larger than the main one
+        Width = Math.Min(Math.Max(settings.WindowWidth, MinWidth), SystemParameters.VirtualScreenWidth);
+        Height = Math.Min(Math.Max(settings.WindowHeight, MinHeight), SystemParameters.VirtualScreenHeight);
         if (settings.WindowLeft is { } left && settings.WindowTop is { } top)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = left;
             Top = top;
         }
-        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            FitMainScreen();
+        }
 
         var hwnd = new WindowInteropHelper(this).EnsureHandle();   // the real position is known once the window exists
         if (!NativeWindow.IsTitleStripOnScreen(hwnd))
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
+            FitMainScreen();
             Left = area.Left + (area.Width - Width) / 2;
             Top = area.Top + (area.Height - Height) / 2;
         }
         if (settings.WindowMaximized) WindowState = WindowState.Maximized;
+
+        void FitMainScreen()
+        {
+            Width = Math.Min(Width, area.Width);
+            Height = Math.Min(Height, area.Height);
+        }
     }
 
-    private void SavePlacement()
+    internal void SavePlacement()
     {
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (bounds.IsEmpty || !double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height)) return;

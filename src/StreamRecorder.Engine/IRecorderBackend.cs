@@ -7,7 +7,12 @@ internal enum SessionEnd { StreamEnded, Stopped, Stalled, Failed }
 /// <param name="LastError">Last error line of the tool (masked), null after a clean end or stop.</param>
 /// <param name="Bytes">Size of the output when the session ended.</param>
 /// <param name="Reconnects">How many times the recorder lost the connection and got it back in the same file.</param>
-internal sealed record SessionResult(SessionEnd End, string? LastError, int? ExitCode, long Bytes, TimeSpan Duration, int Reconnects = 0);
+/// <param name="DataDuration">
+/// For a recorder that goes by the clock: how long until the output stopped growing, without the wait at the end. This is what is noted as the
+/// length of the recording. Null: <paramref name="Duration"/> is.
+/// </param>
+internal sealed record SessionResult(SessionEnd End, string? LastError, int? ExitCode, long Bytes, TimeSpan Duration, int Reconnects = 0,
+    TimeSpan? DataDuration = null);
 
 /// <summary>The waits of a recording session. Tests pass short ones.</summary>
 /// <param name="StartWindow">No data at all after this long: the session ends as Stalled.</param>

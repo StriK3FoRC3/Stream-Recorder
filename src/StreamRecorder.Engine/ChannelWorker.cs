@@ -24,7 +24,14 @@ internal interface IChannelHost
     IRecorderBackend Backend { get; }
 
     Task<ProbeResult> ProbeAsync(Channel channel, CancellationToken ct);
+
     SourceKind Classify(Channel channel);
+
+    /// <summary>The wait until the fixed check time of a VRCDN channel. Null = not paced: interval plus jitter.</summary>
+    TimeSpan? SlotWait(Channel channel);
+
+    /// <summary>The server refused a check.</summary>
+    void CheckRefused(Channel channel);
 
     /// <summary>The HTTP link of the same stream (VRCDN RTSP). It is tried first, the own link second. Null = none.</summary>
     string? Alternate(Channel channel);
@@ -48,6 +55,9 @@ internal interface IChannelHost
 
     void WentLive(Channel channel);
 
+    /// <summary>A live period is over: a check found the stream not live any more.</summary>
+    void LiveEnded(Channel channel);
+
     /// <param name="again">The first try of this recording was announced already (its data came, then it failed).</param>
     void RecordingStarted(Channel channel, RecordingTicket ticket, bool again);
 
@@ -61,6 +71,7 @@ internal interface IChannelHost
 /// One async loop that owns everything about one channel (spec 6.1): probing, going live, recording sessions,
 /// stop-by-user, failed-start backoff. UI commands arrive through a queue that wakes the loop.
 /// Uses only the host, the recorder backend and a <see cref="TimeProvider"/>, so tests run it with fakes and a fake clock.
+/// A channel with auto-record off is not checked by itself: only "Check now" and a manual recording (with its follow-up) check it.
 /// </summary>
 internal sealed class ChannelWorker
 {
@@ -78,7 +89,7 @@ internal sealed class ChannelWorker
 
     private static readonly TimeSpan PublishEvery = TimeSpan.FromMilliseconds(900);
 
-    private enum CommandKind { CheckNow, StartManual, Stop, DiskLow, Update, Progress, Shutdown }
+    private enum CommandKind { CheckNow, StartManual, Stop, DiskLow, Update, Retime, Progress, Shutdown, CheckAll, Resume }
 
     private sealed record Command(CommandKind Kind, Channel? Channel = null);
 
@@ -97,9 +108,12 @@ internal sealed class ChannelWorker
     private bool _checking;
     private DateTime? _lastChecked;
     private DateTime? _liveSince;
-    private DateTimeOffset _nextCheck;
+    private DateTimeOffset? _nextCheck;   // null: no check is planned (auto-record is off)
+    private DateTimeOffset? _forgetAt;    // no check is planned: when the shown answer is too old to be shown
+    private bool _manualFollowUp;         // a manual start is followed up, also with auto-record off
+    private bool _routine;           // the wait for _nextCheck follows the fixed time of a VRCDN channel
     private DateTimeOffset _lastPublish;
-    private bool _stoppedByUser;     // until the stream was offline once
+    private bool _stoppedByUser;     // until the stream was offline once (a refused check does not count)
     private bool _manualAsked;       // StartRecording came, the next probe answers it
     private bool _manualLive;        // the user wants this live period recorded
     private bool _probeStale;        // the link changed while a probe ran
@@ -116,13 +130,18 @@ internal sealed class ChannelWorker
     /// <param name="firstCheckDelay">Spreads the first checks of many channels over the first seconds.</param>
     /// <param name="jitter">Returns the random share (-0.1 to 0.1) added to every check interval.</param>
     public ChannelWorker(Channel channel, IChannelHost host, TimeProvider time, TimeSpan firstCheckDelay,
-        Func<double>? jitter = null)
+        Func<double>? jitter = null, bool onSlot = false)
     {
         _channel = channel;
         _host = host;
         _time = time;
         _jitter = jitter ?? (() => (Random.Shared.NextDouble() * 2 - 1) * 0.1);
-        _nextCheck = time.GetUtcNow() + firstCheckDelay;
+        if (channel.AutoRecord)
+        {
+            _nextCheck = time.GetUtcNow() + firstCheckDelay;
+            _routine = onSlot;
+        }
+        else _detail = ChannelStatus.NotCheckedDetail;
         _status = BuildStatus();
     }
 
@@ -134,6 +153,13 @@ internal sealed class ChannelWorker
     public void Start() => _loop = Task.Run(RunAsync);
 
     public void CheckNow() => Post(CommandKind.CheckNow);
+
+    /// <summary>"Check all now": only channels with auto-record on.</summary>
+    public void CheckAll() => Post(CommandKind.CheckAll);
+
+    /// <summary>Recording is possible again (master switch, disk space): a channel that is being checked is checked at once.</summary>
+    public void Resume() => Post(CommandKind.Resume);
+    public void Retime() => Post(CommandKind.Retime);
     public void StartRecording() => Post(CommandKind.StartManual);
     public void StopRecording() => Post(CommandKind.Stop);
     public void DiskLow() => Post(CommandKind.DiskLow);
@@ -179,7 +205,7 @@ internal sealed class ChannelWorker
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _host.Problem(_channel, $"Unexpected error: {ex.Message}");
-                    _nextCheck = Now + Interval();
+                    ScheduleRoutine();
                     SetState(ChannelState.Error, ProbeText.Shorten(ex.Message));
                 }
             }
@@ -192,10 +218,51 @@ internal sealed class ChannelWorker
         while (true)
         {
             Drain(recording: false);
-            var remaining = _nextCheck - Now;
-            if (remaining <= TimeSpan.Zero) return;
+            var due = _nextCheck ?? _forgetAt;
+            var remaining = due - Now;
+            if (remaining <= TimeSpan.Zero)
+            {
+                if (_nextCheck != null) return;
+                Forget();
+                continue;
+            }
             await WaitAsync(remaining, null).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>A manual start and what follows from it: the live period it records, the quick checks after a drop or a failed start.</summary>
+    private bool FollowingUp => _manualAsked || (_manualFollowUp && (_manualLive || Now < _quickUntil));
+
+    /// <summary>True while the channel is checked by itself.</summary>
+    private bool Watched => _channel.AutoRecord || FollowingUp;
+
+    /// <summary>No further check. What is shown stays for one check interval.</summary>
+    private void Rest()
+    {
+        _nextCheck = null;
+        _forgetAt = Now + Interval(jitter: false);
+        _routine = false;
+        _quickUntil = default;
+        _manualFollowUp = false;
+    }
+
+    /// <summary>The channel is not checked (auto-record is off): nothing is known about it.</summary>
+    private void Forget()
+    {
+        ResetLivePeriod();
+        _nextCheck = null;
+        _forgetAt = null;
+        _routine = false;
+        _quickUntil = default;
+        _manualFollowUp = false;
+        SetState(ChannelState.Unknown, ChannelStatus.NotCheckedDetail);
+    }
+
+    private void CheckAtOnce()
+    {
+        _routine = false;
+        _nextCheck = Now;
+        _forgetAt = null;
     }
 
     /// <summary>Waits until a command arrives, the time is over, or <paramref name="until"/> completes.</summary>
@@ -209,21 +276,49 @@ internal sealed class ChannelWorker
         Interlocked.Exchange(ref _signal, NewSignal());   // before the next drain, so no command is missed
     }
 
-    private TimeSpan Interval()
+    private TimeSpan Interval(bool jitter = true)
     {
         var settings = _host.Settings;
         var seconds = _host.Classify(_channel) == SourceKind.Page ? settings.PageCheckSeconds : settings.DirectCheckSeconds;
-        return TimeSpan.FromSeconds(seconds * (1 + _jitter()));
+        return TimeSpan.FromSeconds(seconds * (jitter ? 1 + _jitter() : 1));
+    }
+
+    /// <summary>The next ordinary check: the fixed time of a VRCDN channel, else the interval.</summary>
+    private void ScheduleRoutine()
+    {
+        if (!Watched)
+        {
+            Rest();
+            return;
+        }
+        _forgetAt = null;
+        var slot = _host.SlotWait(_channel);
+        _routine = slot != null;
+        _nextCheck = Now + (slot ?? Interval());
+    }
+
+    /// <summary>The check interval or the list changed: a VRCDN channel that waits for its fixed time gets the new one.</summary>
+    private void ApplyRetime()
+    {
+        if (!_routine || !(_nextCheck > Now) || _host.SlotWait(_channel) is not { } wait) return;
+        _nextCheck = Now + wait;
+        Publish();
     }
 
     /// <summary>
-    /// The wait until the next check. A server may refuse for a few seconds or minutes right after it was live
+    /// Schedules the check that follows a check. A server may refuse for a few seconds or minutes right after it was live
     /// (401, 404, no answer), so for a minute after a refused start or a dropped stream the checks are quick.
     /// </summary>
-    private TimeSpan NextCheckDelay()
+    private void ScheduleAfterCheck()
     {
-        var interval = Interval();
-        return Now < _quickUntil && QuickRecheck < interval ? QuickRecheck : interval;
+        ScheduleRoutine();
+        if (_nextCheck is not { } next) return;
+        var interval = _routine ? TimeSpan.FromSeconds(_host.Settings.DirectCheckSeconds) : next - Now;
+        if (Now < _quickUntil && QuickRecheck < interval)
+        {
+            _routine = false;
+            _nextCheck = Now + QuickRecheck;
+        }
     }
 
     /// <summary>Handles queued commands. While recording it returns why the session must stop.</summary>
@@ -234,12 +329,19 @@ internal sealed class ChannelWorker
         {
             switch (command.Kind)
             {
+                case CommandKind.Retime when !recording:
+                    ApplyRetime();
+                    break;
                 case CommandKind.CheckNow when !recording:
-                    _nextCheck = Now;
+                case CommandKind.CheckAll when !recording && _channel.AutoRecord:
+                case CommandKind.Resume when !recording && Watched:
+                    CheckAtOnce();
                     break;
                 case CommandKind.StartManual when !recording:
                     _manualAsked = true;
-                    _nextCheck = Now;
+                    _manualFollowUp = true;
+                    _stoppedByUser = false;   // Record takes "stopped by you" back, also when this check is refused
+                    CheckAtOnce();
                     break;
                 case CommandKind.Stop when recording:
                     stop = (StopReason)Math.Max((int)stop, (int)StopReason.User);
@@ -264,6 +366,7 @@ internal sealed class ChannelWorker
     {
         var linkChanged = changed.Url != _channel.Url || changed.Recorder != _channel.Recorder;
         var autoTurnedOn = changed.AutoRecord && !_channel.AutoRecord;
+        var autoTurnedOff = !changed.AutoRecord && _channel.AutoRecord;
         _channel = changed;
         if (linkChanged)
         {
@@ -273,7 +376,13 @@ internal sealed class ChannelWorker
         }
         else if (autoTurnedOn && !recording)
         {
-            _nextCheck = Now;
+            if (_detail == ChannelStatus.NotCheckedDetail) _detail = null;
+            CheckAtOnce();
+        }
+        else if (autoTurnedOff && !recording && !FollowingUp)
+        {
+            _probeStale = true;   // an automatic check that runs now is dropped too
+            Forget();
         }
         return StopReason.None;
     }
@@ -288,12 +397,17 @@ internal sealed class ChannelWorker
         _goodLink = null;
     }
 
-    /// <summary>The link changed: forget the old live period and check the new link at once.</summary>
+    /// <summary>The link changed: forget the old live period and check the new link at once (not with auto-record off).</summary>
     private void NewLink()
     {
+        if (!_channel.AutoRecord)
+        {
+            Forget();
+            return;
+        }
         ResetLivePeriod();
         _quickUntil = default;
-        _nextCheck = Now;
+        CheckAtOnce();
         SetState(ChannelState.Unknown, null);
     }
 
@@ -306,24 +420,33 @@ internal sealed class ChannelWorker
     private async Task CheckAsync()
     {
         var channel = _channel;
+        var askBoth = Now < _quickUntil;   // right after a drop or a refused start every link counts
         _probeStale = false;
         _checking = true;
+        if (_detail == ChannelStatus.NotCheckedDetail) _detail = null;
         Publish();
         var links = Links(channel.Url, _host.Alternate(channel));
         ProbeResult? ownAnswer = null;
+        ProbeResult? lastAnswer = null;
         ProbeResult? live = null;
         var liveAt = -1;
         try
         {
             for (var i = 0; i < links.Count && live == null; i++)   // the second link only when the first is not live
             {
-                var answer = await _host.ProbeAsync(links[i] == channel.Url ? channel : channel with { Url = links[i] }, _shutdown.Token)
-                    .ConfigureAwait(false);
+                var target = links[i] == channel.Url ? channel : channel with { Url = links[i] };
+                var answer = await _host.ProbeAsync(target, _shutdown.Token).ConfigureAwait(false);
+                if (answer.Answer == ProbeAnswer.Refused) _host.CheckRefused(target);
+                lastAnswer = answer;
                 if (links[i] == channel.Url) ownAnswer = answer;
                 if (answer.IsLive)
                 {
                     live = answer;
                     liveAt = i;
+                }
+                else if (!askBoth && answer.Answer != ProbeAnswer.Normal)
+                {
+                    break;   // no such stream, or the server refuses: the second link would only add load
                 }
             }
         }
@@ -333,27 +456,37 @@ internal sealed class ChannelWorker
         }
         _lastChecked = Now.UtcDateTime;
         Drain(recording: false);
-        if (_probeStale)   // the answer belongs to the old link
+        if (_probeStale)   // the answer belongs to the old link, or auto-record was switched off
         {
             Publish();
             return;
         }
 
-        _nextCheck = Now + NextCheckDelay();
         if (live == null)
         {
-            OnOffline(ownAnswer!);
+            OnOffline(ownAnswer ?? lastAnswer!);
             return;
         }
         // Live on the first link: it records, the second is its fallback. Live on the second only: the first is known to be down.
+        ScheduleAfterCheck();
         var result = liveAt == 0 ? live : live with { Detail = LiveOnlyDetail(links[liveAt]) };
         await OnLiveAsync(result, liveAt == 0 ? links : [links[liveAt]]).ConfigureAwait(false);
     }
 
     private void OnOffline(ProbeResult result)
     {
-        var detail = _manualAsked ? "Not live right now" : result.Detail;
-        ResetLivePeriod();
+        // a refused check says nothing about the stream: it is not called "not live", and the live period goes on
+        // (also "stopped by you" and a manual recording)
+        var refused = result.Answer == ProbeAnswer.Refused;
+        var detail = _manualAsked && !refused ? "Not live right now" : result.Detail;
+        if (refused) _manualAsked = false;   // the request is answered all the same
+        else
+        {
+            if (_liveSince != null) _host.LiveEnded(_channel);
+            ResetLivePeriod();
+            if (Now >= _quickUntil) _manualFollowUp = false;
+        }
+        ScheduleAfterCheck();
         SetState(ChannelState.Offline, detail);
     }
 
@@ -505,11 +638,12 @@ internal sealed class ChannelWorker
             case StopReason.User:
                 _stoppedByUser = true;
                 _manualLive = false;
-                _nextCheck = Now + Interval();
+                _manualFollowUp = false;   // the manual recording is over
+                ScheduleRoutine();
                 SetState(ChannelState.Live, "Stopped by you");
                 break;
             case StopReason.DiskFull:
-                _nextCheck = Now + Interval();
+                ScheduleRoutine();
                 SetState(ChannelState.Error, "Disk almost full");
                 break;
             case StopReason.LinkChanged:
@@ -522,6 +656,12 @@ internal sealed class ChannelWorker
                     _goodLink = link;
                 }
                 _quickUntil = Now + QuickWindow;
+                if (!Watched)   // auto-record was switched off during the recording
+                {
+                    Forget();
+                    break;
+                }
+                _routine = false;
                 _nextCheck = Now + RecheckDelay;
                 SetState(ChannelState.Live, "Recording ended, checking again");
                 break;
@@ -536,7 +676,12 @@ internal sealed class ChannelWorker
     {
         _failedStarts++;
         _quickUntil = Now + QuickWindow;
-        _nextCheck = Now + Backoff[Math.Min(_failedStarts, Backoff.Length) - 1];
+        if (Watched)
+        {
+            _routine = false;
+            _nextCheck = Now + Backoff[Math.Min(_failedStarts, Backoff.Length) - 1];
+        }
+        else Rest();
         var error = result.LastError ?? (result.Bytes == 0 ? "No data received" : "Recording was too short");
         if (_failedStarts < FailedStartsBeforeError)
         {
@@ -568,7 +713,7 @@ internal sealed class ChannelWorker
     {
         var busy = _state is ChannelState.Starting or ChannelState.Recording or ChannelState.Stopping;
         return new ChannelStatus(_channel.Id, _state, _checking, _detail, _lastChecked, _liveSince,
-            busy ? null : _nextCheck.UtcDateTime,
+            busy ? null : _nextCheck?.UtcDateTime,
             _state is ChannelState.Recording or ChannelState.Stopping ? _progress : null);
     }
 }

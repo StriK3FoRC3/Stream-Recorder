@@ -37,6 +37,16 @@ public interface IRecorderEngine : IAsyncDisposable
     void RefreshRecordingFiles();                                 // re-check FileMissing / sizes; finds files that were moved into the current recordings folder
     Task<int> FindRecordingsAsync();                                // on request: relocates entries, then adds recordings of the recordings folder that are not in the list; returns how many were found; never changes a file
 
+    IReadOnlyList<RepeatInfo> Repeats { get; }                      // one entry per recording the check knows; a recording without an entry is NotChecked
+    RepeatScanStatus RepeatScan { get; }
+    event Action? RepeatsChanged;                                   // results, keep marks or the scan status changed; any thread; a few times per second at most
+    void CheckRepeatsNow();                                         // checks all finished recordings; does nothing while a check runs
+    void StopRepeatCheck();
+    void SetRepeatKeep(Guid recordingId, bool keep);
+    Task<IReadOnlyList<Guid>> FindRepeatsToRemoveAsync();           // what "Clean up now" would remove with the settings of this moment
+    Task<CleanupResult> RemoveRepeatsAsync(IReadOnlyCollection<Guid> ids);   // moves them to the Recycle Bin, never deletes for good
+    Task<int> CountRepeatsToCheckAgainAsync();                      // checked recordings that "Clean up now" cannot compare: the files were moved
+
     ListenStatus Listening { get; }                                 // one stream at a time, sound only
     event Action<ListenStatus>? ListeningChanged;
     void StartListening(Guid channelId);                            // only for a channel that records now; switches from another one

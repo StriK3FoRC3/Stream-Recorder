@@ -96,7 +96,7 @@
                                     <ListBoxItem Content="Fast"/><ListBoxItem Content="FFmpeg"/>
                                 </ListBox>
                             </c:SettingRow>
-                            <c:SettingRow Label="Check direct links every">
+                            <c:SettingRow Label="Check direct links every" Hint="Raise this if VRCDN refuses checks.">
                                 <c:Stepper Value="{Binding DirectCheckSeconds}" Minimum="5" Maximum="600" Step="5" Suffix=" s" AutomationProperties.Name="Check direct links every, in seconds"/>
                             </c:SettingRow>
                             <c:SettingRow Label="Check Twitch/YouTube every">

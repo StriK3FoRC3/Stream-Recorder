@@ -30,6 +30,8 @@ public sealed partial class RecorderEngine
     {
         var (cleanName, cleanUrl, normalized, identity) = CheckInput(name, url, recorder);
         Channel channel;
+        var noFfmpeg = _tools.Ffmpeg.Path == null;
+        bool regrouped;
         lock (_gate)
         {
             ThrowIfDuplicate(normalized, identity, null);
@@ -37,12 +39,16 @@ public sealed partial class RecorderEngine
             {
                 Name = cleanName, Url = cleanUrl, AutoRecord = autoRecord, Recorder = recorder, AddedUtc = _time.GetUtcNow().UtcDateTime,
             };
+            var djs = RepeatKeys();
             _channels.Add(channel);
+            regrouped = RegroupRepeats(djs, noFfmpeg);
             SaveChannels();
             if (_started && !_stopped) StartWorker(channel, TimeSpan.Zero);
         }
         _urlCheck.Warm(channel.Url, channel.Recorder);
+        RetimeChecks();
         Fire(ChannelsChanged);
+        if (regrouped) SaveAndNotifyRepeats();
         return channel;
     }
 
@@ -51,40 +57,56 @@ public sealed partial class RecorderEngine
         var (cleanName, cleanUrl, normalized, identity) = CheckInput(changed.Name, changed.Url, changed.Recorder);
         Channel stored;
         ChannelWorker? worker;
+        var noFfmpeg = _tools.Ffmpeg.Path == null;
+        bool regrouped;
         lock (_gate)
         {
             var index = _channels.FindIndex(c => c.Id == changed.Id);
             if (index < 0) throw new UserInputException("This stream does not exist any more.");
             // only a changed stream is checked: a list that already holds such a pair still allows renaming and the Auto switch
             if (!SameLink(SafeIdentity(_channels[index].Url), identity)) ThrowIfDuplicate(normalized, identity, changed.Id);
-            // AddedUtc and LastLiveUtc belong to the engine
+            // AddedUtc and LastLiveUtc belong to the engine, NameIsOnlyLink too: the same name that only said the old link stays nobody's
+            var oldName = _channels[index].Name.Trim();
             stored = _channels[index] with
             {
+                NameIsOnlyLink = cleanName.Equals(oldName, StringComparison.OrdinalIgnoreCase) && NamesOnlyTheLink(oldName, _channels[index]),
                 Name = cleanName, Url = cleanUrl, AutoRecord = changed.AutoRecord, Recorder = changed.Recorder,
                 RemoveShortOverride = changed.RemoveShortOverride,
                 ShortMinutesOverride = changed.ShortMinutesOverride is { } m ? ShortRecordingPolicy.ClampMinutes(m) : null,
             };
+            if (stored.Url != _channels[index].Url) _viaVrcdn.Remove(stored.Id);   // the new link is not known yet
+            var djs = RepeatKeys();
             _channels[index] = stored;
+            regrouped = RegroupRepeats(djs, noFfmpeg);
             _workers.TryGetValue(stored.Id, out worker);
             SaveChannels();
         }
         _urlCheck.Warm(stored.Url, stored.Recorder);
         worker?.Update(stored);
+        RetimeChecks();   // after Update: a changed link is checked at once and is not moved
         Fire(ChannelsChanged);
+        if (regrouped) SaveAndNotifyRepeats();
     }
 
     public void RemoveChannel(Guid id)
     {
         StopListening("the stream was removed", id);
         ChannelWorker? worker;
+        var noFfmpeg = _tools.Ffmpeg.Path == null;
+        bool regrouped;
         lock (_gate)
         {
+            var djs = RepeatKeys();
             if (_channels.RemoveAll(c => c.Id == id) == 0) return;
+            regrouped = RegroupRepeats(djs, noFfmpeg);
             _workers.Remove(id, out worker);
+            _viaVrcdn.Remove(id);
             SaveChannels();
             if (worker != null) Track(worker.StopAsync(TimeSpan.FromSeconds(15)));   // finishes a running recording first
         }
+        RetimeChecks();
         Fire(ChannelsChanged);
+        if (regrouped) SaveAndNotifyRepeats();
     }
 
     public ImportResult ImportLinks(string text)
@@ -106,8 +128,11 @@ public sealed partial class RecorderEngine
         var duplicates = parsed.Duplicates;
         var added = new List<Channel>();
         var autoRecord = Settings.AutoRecordNewChannels;
+        var noFfmpeg = _tools.Ffmpeg.Path == null;
+        bool regrouped;
         lock (_gate)
         {
+            var djs = RepeatKeys();
             foreach (var link in parsed.Links)
             {
                 var identity = SafeIdentity(link.Url);
@@ -126,15 +151,18 @@ public sealed partial class RecorderEngine
                 added.Add(channel);
                 if (_started && !_stopped) StartWorker(channel, _options.FirstCheckSpread * Random.Shared.NextDouble());
             }
+            regrouped = RegroupRepeats(djs, noFfmpeg);
             if (added.Count > 0) SaveChannels();
         }
 
         foreach (var channel in added) _urlCheck.Warm(channel.Url, channel.Recorder);
         if (added.Count > 0)
         {
+            RetimeChecks();
             AddActivity(ActivityLevel.Info, null, $"Imported {added.Count} streams");
             Fire(ChannelsChanged);
         }
+        if (regrouped) SaveAndNotifyRepeats();
         return new ImportResult(added.Count, duplicates, rejected);
     }
 
@@ -157,7 +185,7 @@ public sealed partial class RecorderEngine
 
     public void CheckAllNow()
     {
-        foreach (var worker in Workers()) worker.CheckNow();
+        foreach (var worker in Workers()) worker.CheckAll();   // not the channels with auto-record off
     }
 
     private ChannelWorker? WorkerOf(Guid id)
@@ -166,10 +194,10 @@ public sealed partial class RecorderEngine
     }
 
     /// <summary>Caller holds the lock. The worker starts checking after <paramref name="firstCheckIn"/>.</summary>
-    private void StartWorker(Channel channel, TimeSpan firstCheckIn)
+    private void StartWorker(Channel channel, TimeSpan firstCheckIn, bool onSlot = false)
     {
         var jitter = _options.Jitter;
-        var worker = new ChannelWorker(channel, this, _time, firstCheckIn, () => (Random.Shared.NextDouble() * 2 - 1) * jitter);
+        var worker = new ChannelWorker(channel, this, _time, firstCheckIn, () => (Random.Shared.NextDouble() * 2 - 1) * jitter, onSlot);
         _workers[channel.Id] = worker;
         worker.Start();
     }

@@ -53,6 +53,12 @@ internal sealed class ChildProcessJob : IDisposable
         }
     }
 
+    /// <summary>True when the process is in this job (tests look at it).</summary>
+    public bool Holds(Process process)
+    {
+        lock (_gate) return _handle != IntPtr.Zero && IsProcessInJob(process.Handle, _handle, out var inJob) && inJob;
+    }
+
     /// <summary>Closing the handle kills every process that is still in the job.</summary>
     public void Dispose()
     {
@@ -106,6 +112,10 @@ internal sealed class ChildProcessJob : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsProcessInJob(IntPtr process, IntPtr job, [MarshalAs(UnmanagedType.Bool)] out bool result);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -23,7 +23,7 @@ public sealed class AppPaths
         var full = Path.GetFullPath(path, Root);
         if (string.Equals(full, Root, StringComparison.OrdinalIgnoreCase))
             return ".";
-        var prefix = Path.TrimEndingDirectorySeparator(Root) + Path.DirectorySeparatorChar;
+        var prefix = Path.EndsInDirectorySeparator(Root) ? Root : Root + Path.DirectorySeparatorChar;   // a drive root ("E:\") keeps its separator
         return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             ? full[prefix.Length..]
             : full;

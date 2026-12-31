@@ -49,4 +49,13 @@ internal sealed class EngineOptions
 
     /// <summary>Null = the real Recycle Bin. Tests pass a fake: a test must never touch the user's bin by accident.</summary>
     public IRecycleBin? RecycleBin { get; init; }
+
+    /// <summary>The fingerprints of the repeat check. Null = the cache in data\repeat-cache and ffmpeg. Tests pass a fake.</summary>
+    public IRepeatPrints? RepeatPrints { get; init; }
+
+    /// <summary>Tests only: told for every ffmpeg of the repeat check whether it is in the job of the child processes.</summary>
+    public Action<bool>? RepeatProcessStarted { get; init; }
+
+    /// <summary>Tests only: called on the thread that does a piece of the comparison of the repeat check, before it.</summary>
+    public Action? RepeatComparing { get; init; }
 }

@@ -253,10 +253,25 @@ public class StreamUrlTests
     }
 
     [Theory]
+    [InlineData("https://www.twitch.tv/alice", "alice", false)]
+    [InlineData("https://www.twitch.tv/alice/videos", "alice", false)]
+    [InlineData("https://kick.com/alice/clips", "alice", false)]
+    [InlineData("https://www.twitch.tv/alice/ABOUT", "alice", false)]
+    [InlineData("https://www.twitch.tv/popout/alice/chat", "popout", true)]
+    [InlineData("https://www.twitch.tv/alice/v/123", "alice", true)]
+    [InlineData("https://www.twitch.tv/videos/123", "videos", true)]
+    [InlineData("https://www.youtube.com/alice/videos", "alice", true)]
+    public void A_channel_sub_page_is_no_kind_of_page(string link, string name, bool expected) =>
+        Assert.Equal(expected, StreamUrl.IsKindOfPage(new Uri(link), name));
+
+    [Theory]
     [InlineData("rtsp://user:secret@host/live/a", "rtsp://***@host/live/a")]
     [InlineData("failed https://me:pw@host.example/a.ts after 3 s", "failed https://***@host.example/a.ts after 3 s")]
     [InlineData("rtsp://host/live/a", "rtsp://host/live/a")]
     [InlineData("mail me@example.com", "mail me@example.com")]
+    [InlineData("http://user:p@ss@host/live/a", "http://***@host/live/a")]
+    [InlineData("http://user:p/w@host/live/a", "http://***@host/live/a")]
+    [InlineData("https://www.youtube.com/@SomeOne/live", "https://www.youtube.com/@SomeOne/live")]
     public void Mask_hides_credentials(string text, string expected) =>
         Assert.Equal(expected, StreamUrl.Mask(text));
 

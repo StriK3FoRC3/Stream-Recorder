@@ -9,6 +9,61 @@ internal interface IStreamlinkUrlCheck
     bool? CanHandle(string url);
 }
 
+/// <summary>Hides logins in links. Public: the crash log of the app uses it too.</summary>
+public static class LinkMask
+{
+    /// <summary>
+    /// Replaces "user:pass@" in every link of a text by "***@", up to the last '@' before the host. An '@' in the path stays
+    /// (youtube.com/@name), except when what stands before the path can be no host: then the password holds a raw '/', '?' or '#'.
+    /// Reads the text once from start to end, so a long line takes no longer than its length.
+    /// </summary>
+    public static string Credentials(string text)
+    {
+        var start = text.IndexOf("://", StringComparison.Ordinal);
+        if (start < 0) return text;
+
+        var result = new System.Text.StringBuilder(text.Length);
+        var copied = 0;
+        var wordEnd = 0;    // the next whitespace: a link ends there
+        var lastAt = -1;    // the last '@' before it. Both are looked up once per word, not once per link
+        while (start >= 0)
+        {
+            var from = start + 3;
+            if (from >= wordEnd)
+            {
+                wordEnd = from;
+                while (wordEnd < text.Length && !char.IsWhiteSpace(text[wordEnd])) wordEnd++;
+                lastAt = from + text.AsSpan(from, wordEnd - from).LastIndexOf('@');   // from - 1 when there is none
+            }
+
+            var authority = text.AsSpan(from, wordEnd - from);
+            var length = authority.IndexOfAny('/', '?', '#');
+            if (length >= 0) authority = authority[..length];
+            var next = from + authority.Length;
+
+            var at = authority.LastIndexOf('@');
+            var end = at >= 0 ? from + at : IsHostAndPort(authority) ? -1 : lastAt;
+            if (end > from)
+            {
+                result.Append(text, copied, from - copied).Append("***@");
+                copied = end + 1;
+                next = Math.Max(next, copied);
+            }
+            start = text.IndexOf("://", next, StringComparison.Ordinal);
+        }
+        return result.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    /// <summary>False for "user:pass": what follows the first ':' is no port. An address in brackets has more colons.</summary>
+    private static bool IsHostAndPort(ReadOnlySpan<char> authority)
+    {
+        var colon = authority.IndexOf(':');
+        if (colon < 0 || authority[0] == '[') return true;
+        var port = authority[(colon + 1)..];
+        return port.IsEmpty || ushort.TryParse(port, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);
+    }
+}
+
 /// <summary>Validation, normalization, classification and labels for stream links (spec 4.2).</summary>
 internal static partial class StreamUrl
 {
@@ -20,9 +75,6 @@ internal static partial class StreamUrl
 
     [GeneratedRegex(@"\b(?:https?|rtsps?|rtspt|rtmps?|srt)://\S+", RegexOptions.IgnoreCase)]
     public static partial Regex UrlRegex();
-
-    [GeneratedRegex(@"(?<=://)[^/@\s]+@")]
-    private static partial Regex CredentialsRegex();
 
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,64}$")]
     private static partial Regex VrcdnNameRegex();
@@ -286,7 +338,22 @@ internal static partial class StreamUrl
     }
 
     /// <summary>Replaces "user:pass@" in every link of a text by "***@".</summary>
-    public static string Mask(string text) => CredentialsRegex().Replace(text, "***@");
+    public static string Mask(string text) => LinkMask.Credentials(text);
+
+    // Twitch and Kick: a second part like this is a page of the channel in the first part.
+    private static readonly string[] ChannelSubPages = ["videos", "clips", "about", "schedule"];
+
+    /// <summary>True when the name is only the first part of a longer link of a video site ("embed", "popout"): a kind of page, not a person. A channel's own sub page (twitch.tv/name/videos) is not one.</summary>
+    public static bool IsKindOfPage(Uri link, string name)
+    {
+        if (!PageHosts.Any(h => HostIs(link.Host, h))) return false;
+        var segments = link.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 2 && (HostIs(link.Host, "twitch.tv") || HostIs(link.Host, "kick.com"))
+            && ChannelSubPages.Contains(segments[1], StringComparer.OrdinalIgnoreCase)) return false;
+        // On Twitch and Kick the query of a channel page is only tracking. On YouTube it can say what is played.
+        return segments.Length > 0 && (segments.Length > 1 || link.Query.Length > 0 && HostIs(link.Host, "youtube.com"))
+            && !segments[0].StartsWith('@') && Uri.UnescapeDataString(segments[0]).Equals(name, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool HostIs(string host, string domain) =>
         host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||

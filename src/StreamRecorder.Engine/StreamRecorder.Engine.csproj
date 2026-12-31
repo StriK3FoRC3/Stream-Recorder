@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\StreamRecorder.Core\StreamRecorder.Core.csproj" />
+    <ProjectReference Include="..\StreamRecorder.Repeats\StreamRecorder.Repeats.csproj" />
     <InternalsVisibleTo Include="StreamRecorder.Tests" />
   </ItemGroup>
 </Project>

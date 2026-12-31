@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <!-- The "-dev V<n>" in the app. build.ps1 counts it up with every app update; build.ps1 -Final builds without it. 0 = no dev label. -->
-    <DevBuild>10</DevBuild>
+    <DevBuild>19</DevBuild>
     <!-- No local folder names (with the Windows user name) in the published files. -->
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <!-- Source Link would write the local folder into the exe. -->

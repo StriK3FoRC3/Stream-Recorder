@@ -35,7 +35,7 @@
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="{Binding FileName}" ToolTip="{Binding InfoTooltip}" FontSize="{StaticResource FontControl}" FontWeight="SemiBold"
                                Foreground="{StaticResource HeadingBrush}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding InfoText}" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                    <TextBlock Text="{Binding InfoText}" ToolTip="{Binding InfoText}" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                 </StackPanel>
 
                 <c:StatusChip Grid.Column="1" HorizontalAlignment="Left" Kind="{Binding ChipKind}" Pulse="{Binding ChipPulse}" Content="{Binding ChipText}"
@@ -65,9 +65,10 @@
             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                 <TextBlock Text="Recordings" Style="{StaticResource PageTitleText}"/>
                 <!-- the summary, or for a few seconds the answer of "Find recordings" -->
-                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                <!-- MaxWidth on the text: an Auto column gives its content endless width, so only this makes long text wrap -->
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="158"
                            Visibility="{Binding ShowSummary, Converter={StaticResource BoolToVis}}"/>
-                <TextBlock Text="{Binding FindResult}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="{Binding FindResult}" Style="{StaticResource HintText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="158"
                            Visibility="{Binding HasFindResult, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Find recordings result"/>
             </StackPanel>
             <!-- right-aligned group; the search box gives way (90 to 200) so the buttons never cover the title at the minimum window width -->
@@ -79,7 +80,10 @@
                 <TextBox Style="{StaticResource SearchBox}" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search recordings"
                          Height="36" Margin="0,0,10,0" AutomationProperties.Name="Search recordings"/>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding DjOptions}" SelectedItem="{Binding SelectedDj}" Width="150" Margin="0,0,10,0"
-                          AutomationProperties.Name="Filter by DJ" ToolTip="Show one DJ only"/>
+                          AutomationProperties.Name="Filter by DJ" ToolTip="{Binding SelectedDj}">
+                    <!-- a long name ends in an ellipsis instead of being chopped; the tooltip has all of it -->
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
                 <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Remove missing" c:Ui.Icon="{StaticResource IconClose}" Command="{Binding RemoveMissingCommand}"
                         Margin="0,0,10,0" ToolTip="Remove the entries whose file is missing from the list. No files are deleted."
                         Visibility="{Binding HasMissing, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Remove missing"/>
@@ -113,7 +117,7 @@
 
                 <ListBox x:Name="List" Grid.Row="1" Style="{StaticResource RowList}" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RecordingRowTemplate}"
                          ItemContainerStyle="{StaticResource RecordingRow}" SelectionMode="Extended" AutomationProperties.Name="Recordings"
-                         SelectionChanged="List_SelectionChanged" KeyDown="List_KeyDown"/>
+                         SelectionChanged="List_SelectionChanged" KeyDown="List_KeyDown" ContextMenuOpening="List_ContextMenuOpening"/>
                 <TextBlock Grid.Row="1" Text="No recordings match." Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                            Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}"/>
             </Grid>

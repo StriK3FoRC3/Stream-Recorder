@@ -251,11 +251,11 @@
                     <Grid x:Name="Root">
                         <Border x:Name="Tile" Style="{StaticResource RowTile}" Padding="0"/>
                         <c:LitFace x:Name="Lit" Radius="10" Highlight="0.07" HasGlow="False" Visibility="Collapsed"/>
-                        <Grid Margin="13,6" VerticalAlignment="Center">
+                        <Grid x:Name="Inner" Margin="13,6" VerticalAlignment="Center">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <TextBlock x:Name="LabelText" Text="{TemplateBinding Label}" Style="{StaticResource BodyText}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel x:Name="Side" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <!-- OVR switch tiles show the word On or Off left of the switch -->
                                 <TextBlock x:Name="Word" Text="Off" Style="{StaticResource BodyText}" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                                 <ContentPresenter x:Name="Host" VerticalAlignment="Center"/>
@@ -271,6 +271,14 @@
                             <Setter TargetName="HintText" Property="Margin" Value="0,0,0,4"/>
                         </Trigger>
                         <Trigger Property="Hint" Value=""><Setter TargetName="HintText" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <!-- after the Below trigger, so the hint margin of a compact row wins -->
+                        <Trigger Property="IsCompact" Value="True">
+                            <Setter TargetName="Inner" Property="Margin" Value="12,3"/>
+                            <Setter TargetName="Side" Property="Grid.RowSpan" Value="2"/>
+                            <Setter TargetName="Side" Property="Margin" Value="12,0,0,0"/>
+                            <Setter TargetName="HintText" Property="Grid.ColumnSpan" Value="1"/>
+                            <Setter TargetName="HintText" Property="Margin" Value="0"/>
+                        </Trigger>
                         <Trigger Property="HasSwitch" Value="True"><Setter TargetName="Word" Property="Visibility" Value="Visible"/></Trigger>
                         <Trigger Property="IsLit" Value="True">
                             <Setter TargetName="Tile" Property="Background" Value="{DynamicResource LitBrush}"/>

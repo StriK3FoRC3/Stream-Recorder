@@ -34,6 +34,16 @@ public partial class StreamsPage : UserControl
         menu.IsOpen = true;
     }
 
+    // Right-click and the menu key. What More_Click set stays on the shared menu as local values, so WPF would keep
+    // using that button's row: point the menu at the row that was asked for.
+    private void List_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source || ItemsControl.ContainerFromElement(List, source) is not UIElement row) return;
+        var menu = (ContextMenu)Resources["RowMenu"];
+        menu.PlacementTarget = row;
+        menu.ClearValue(ContextMenu.PlacementProperty);
+    }
+
     private void Row_DoubleClick(object sender, MouseButtonEventArgs e)
     {
         // A double click on a button or toggle inside the row is not an edit.

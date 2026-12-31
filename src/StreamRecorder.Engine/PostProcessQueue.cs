@@ -28,7 +28,7 @@ internal sealed class PostProcessQueue : IAsyncDisposable
     /// <summary>A copy smaller than this share of the source is not trusted.</summary>
     public const double MinSizeRatio = 0.9;
 
-    /// <summary>Free space a repair must find on top of the size of the file.</summary>
+    /// <summary>Free space a repair or a conversion must find on top of the size of the file.</summary>
     public const long RepairSpareBytes = 1024L * 1024 * 1024;
 
     private readonly Func<string?> _ffmpegPath;
@@ -48,7 +48,7 @@ internal sealed class PostProcessQueue : IAsyncDisposable
     /// <summary>Raised on a background thread after every job, also for failed and cancelled ones.</summary>
     public event Action<PostProcessResult>? Finished;
 
-    /// <param name="freeBytes">Free space of the drive that holds a given file. A repair needs the size of the file plus 1 GB.
+    /// <param name="freeBytes">Free space of the drive that holds a given file. A repair or a conversion needs the size of the file plus 1 GB.
     /// Null, or an unknown answer, means: do not check.</param>
     /// <param name="runner">Tests only: runs a conversion or repair step instead of ffmpeg.</param>
     /// <param name="cutter">Cuts the silence of a silence job. Null = the real one (ffmpeg).</param>
@@ -320,7 +320,8 @@ internal sealed class PostProcessQueue : IAsyncDisposable
             var ffmpeg = _ffmpegPath();
             if (ffmpeg == null) return Failed(job, "FFmpeg not found");
             if (!File.Exists(source)) return Failed(job, "the file is missing");
-            if (job.Repair && NotEnoughSpace(source)) return Failed(job, "there is not enough free disk space for a copy");
+            // a conversion writes a whole second copy too: it must not fill the drive up to where the disk guard stops the recordings
+            if (NotEnoughSpace(source)) return Failed(job, "there is not enough free disk space for a copy");
 
             var destination = job.Repair ? source : FreeName(Path.ChangeExtension(source, RecordingFormats.Extension(job.Target)));
             var toMp4 = RecordingFormats.FromPath(destination) == OutputFormat.Mp4;
@@ -446,7 +447,7 @@ internal sealed class PostProcessQueue : IAsyncDisposable
             (job.Repair ? "Repair failed: " : "Not converted: ") + reason, appExit, reason);
     }
 
-    /// <summary>A repair writes a whole copy next to the file before it replaces it: the size of the file plus 1 GB must be free.</summary>
+    /// <summary>A repair or a conversion writes a whole copy next to the file before the old one goes: the size of the file plus 1 GB must be free.</summary>
     private bool NotEnoughSpace(string source)
     {
         try

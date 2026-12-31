@@ -28,6 +28,9 @@ public static class Format
             ? seconds.ToString("0", CultureInfo.CurrentCulture) + " s"
             : (seconds / 60).ToString("0.#", CultureInfo.CurrentCulture) + " min";
 
+    /// <summary>"64 %". Rounded down, so a value never looks as if it had reached a limit that it has not.</summary>
+    public static string Percent(double percent) => Math.Floor(percent + 0.0001).ToString("0", CultureInfo.CurrentCulture) + " %";
+
     public static string Bitrate(double kbps) =>
         kbps >= 1000 ? (kbps / 1000).ToString("0.0", CultureInfo.CurrentCulture) + " Mb/s" : kbps.ToString("0", CultureInfo.CurrentCulture) + " kb/s";
 

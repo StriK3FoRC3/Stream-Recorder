@@ -145,10 +145,12 @@ public sealed partial class StreamsViewModel : ObservableObject, IDisposable
         foreach (var row in _all.Values) row.RefreshPicture();
     });
 
+    // the current state, not the event's: events can arrive out of order
     private void OnListeningChanged(ListenStatus status) => _dispatcher.BeginInvoke(() =>
     {
         if (_disposed) return;
-        foreach (var row in _all.Values) row.IsListening = StreamRules.IsListeningTo(status, row.Id);
+        var now = _engine.Listening;
+        foreach (var row in _all.Values) row.IsListening = StreamRules.IsListeningTo(now, row.Id);
     });
 
     // ---- keeping the rows in step (UI thread) ----

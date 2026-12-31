@@ -137,7 +137,7 @@ public static class ScreenshotRunner
         await using var emptyEngine = new DemoEngine(empty: true);
         var emptyWindow = OpenOffScreen(emptyEngine, Width, Height);
         await Capture(emptyWindow, Path.Combine(folder, "streams-empty.png"));
-        foreach (var key in new[] { "Recordings", "Activity" })
+        foreach (var key in new[] { "Recordings", "Repeats", "Activity" })
         {
             emptyWindow.ViewModel.Select(key);
             await Capture(emptyWindow, Path.Combine(folder, key.ToLowerInvariant() + "-empty.png"));

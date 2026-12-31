@@ -18,6 +18,7 @@ internal sealed class FakeSession(RecordingRequest request, Action<RecordingProg
     public DateTimeOffset StartedAt { get; } = startedAt;
     public int StopCalls;
     public bool Disposed;
+    public TimeSpan? DataDuration;
 
     public Task<SessionResult> Completion => _done.Task;
 
@@ -30,7 +31,7 @@ internal sealed class FakeSession(RecordingRequest request, Action<RecordingProg
     }
 
     public void End(SessionEnd end, string? error = null) =>
-        _done.TrySetResult(new SessionResult(end, error, null, _bytes, _duration));
+        _done.TrySetResult(new SessionResult(end, error, null, _bytes, _duration, DataDuration: DataDuration));
 
     public Task StopAsync()
     {
@@ -75,6 +76,7 @@ internal sealed class FakeHost : IChannelHost, IDisposable
     private readonly ConcurrentQueue<RecordingTicket> _discarded = new();
     private readonly ConcurrentQueue<RecordingTicket> _otherLink = new();
     private int _wentLive;
+    private int _liveEnded;
     private int _started;
     private int _startedAgain;
 
@@ -84,7 +86,8 @@ internal sealed class FakeHost : IChannelHost, IDisposable
         Backend = new FakeBackend(time);
     }
 
-    public AppSettings Settings { get; set; } = new();
+    // the check times the worker tests are written for, not the app's defaults
+    public AppSettings Settings { get; set; } = new() { DirectCheckSeconds = 30, PageCheckSeconds = 60 };
     public FakeBackend Backend { get; }
     IRecorderBackend IChannelHost.Backend => Backend;
 
@@ -93,6 +96,10 @@ internal sealed class FakeHost : IChannelHost, IDisposable
     /// <summary>The HTTP link of every channel (null = none). It is checked like any link, but answers <see cref="AlternateLive"/>.</summary>
     public string? AlternateUrl { get; set; }
     public bool AlternateLive { get; set; }
+
+    /// <summary>The kind of the "not live" answer of the own link and of the alternate.</summary>
+    public ProbeAnswer Answer { get; set; }
+    public ProbeAnswer AlternateAnswer { get; set; }
     public string? PreFlightError { get; set; }
 
     public string[] Probed => [.. _probed];
@@ -103,14 +110,32 @@ internal sealed class FakeHost : IChannelHost, IDisposable
     public RecordingTicket[] Discarded => [.. _discarded];
     public RecordingTicket[] OtherLink => [.. _otherLink];
     public int WentLiveCount => _wentLive;
+    public int LiveEndedCount => _liveEnded;
     public int StartedCount => _started;
     public int StartedAgainCount => _startedAgain;
+
+    /// <summary>The wait until the fixed check time (null = not paced), as the engine answers it.</summary>
+    public Func<TimeSpan?>? Slot { get; set; }
+
+    public int RefusedCount;
+
+    public TimeSpan? SlotWait(Channel channel) => Slot?.Invoke();
+
+    public void CheckRefused(Channel channel) => Interlocked.Increment(ref RefusedCount);
 
     public Task<ProbeResult> ProbeAsync(Channel channel, CancellationToken ct)
     {
         _probed.Enqueue(channel.Url);
-        var live = channel.Url == AlternateUrl ? AlternateLive : Live;
-        return Task.FromResult(live ? new ProbeResult(true, "Live", "A title") : new ProbeResult(false, "HTTP 401"));
+        var alternate = channel.Url == AlternateUrl;
+        var live = alternate ? AlternateLive : Live;
+        var answer = alternate ? AlternateAnswer : Answer;
+        var body = answer switch
+        {
+            ProbeAnswer.NoStream => "[bad http status code]:404",
+            ProbeAnswer.Refused => "[bad http status code]:429",
+            _ => "",
+        };
+        return Task.FromResult(live ? new ProbeResult(true, "Live", "A title") : ProbeText.Unauthorized(body, "HTTP"));
     }
 
     public SourceKind Classify(Channel channel) => SourceKind.Direct;
@@ -142,6 +167,7 @@ internal sealed class FakeHost : IChannelHost, IDisposable
     }
 
     public void WentLive(Channel channel) => Interlocked.Increment(ref _wentLive);
+    public void LiveEnded(Channel channel) => Interlocked.Increment(ref _liveEnded);
     public void RecordingStarted(Channel channel, RecordingTicket ticket, bool again)
     {
         Interlocked.Increment(ref _started);

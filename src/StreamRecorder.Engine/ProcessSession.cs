@@ -218,7 +218,8 @@ internal abstract class ProcessSession : IRecordingSession
     }
 
     private void Finish(SessionEnd end, string? error, int? exitCode) =>
-        _done.TrySetResult(new SessionResult(end, error, exitCode, _bytes, _duration, Reconnects));
+        _done.TrySetResult(new SessionResult(end, error, exitCode, _bytes, _duration, Reconnects,
+            MediaDuration == null && _firstData is { } first ? _lastGrowth - first : null));
 
     public async Task StopAsync()
     {

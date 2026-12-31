@@ -173,7 +173,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         QueueRefresh();
     }
 
-    private void OnListeningChanged(ListenStatus status) => _dispatcher.BeginInvoke(() => ApplyListening(status));
+    // the current state, not the event's: events can arrive out of order
+    private void OnListeningChanged(ListenStatus status) => _dispatcher.BeginInvoke(() => ApplyListening(_engine.Listening));
 
     private void QueueRefresh()
     {
@@ -204,8 +205,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var settings = _engine.Settings;
         AutoRecordOn = settings.AutoRecordEnabled;
+        var watched = channels.Count(c => c.AutoRecord);   // the others are not checked
         WatchingText = !settings.AutoRecordEnabled ? "Auto-record is off"
-            : channels.Count == 1 ? "Watching 1 stream" : $"Watching {channels.Count} streams";
+            : watched == 1 ? "Watching 1 stream" : $"Watching {watched} streams";
         NextCheckText = next is null || channels.Count == 0 ? ""
             : next <= now ? "Checking…" : $"Next check in {Math.Ceiling((next.Value - now).TotalSeconds):0} s";
 

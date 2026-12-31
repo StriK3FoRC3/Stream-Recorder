@@ -13,19 +13,19 @@
     <Color x:Key="PendingColor">#FF8A1E</Color>
     <Color x:Key="OfflineColor">#8B90A3</Color>
     <Color x:Key="RecColor">#FF414C</Color>
-    <Color x:Key="AccentColor">#6000FF</Color>
-    <Color x:Key="Accent2Color">#CC00FF</Color>
-    <Color x:Key="LitStartColor">#701AFF</Color>
-    <Color x:Key="LitEndColor">#B800E6</Color>
-    <Color x:Key="LitMidColor">#940DF2</Color>
-    <Color x:Key="LitTrackColor">#3B0561</Color>
+    <Color x:Key="AccentColor">#440DA1</Color>
+    <Color x:Key="Accent2Color">#680091</Color>
+    <Color x:Key="LitStartColor">#5725AA</Color>
+    <Color x:Key="LitEndColor">#5E0082</Color>
+    <Color x:Key="LitMidColor">#5A1296</Color>
+    <Color x:Key="LitTrackColor">#24073C</Color>
     <Color x:Key="LitTextColor">#F4F5FA</Color>
-    <Color x:Key="BackdropGlow1Color">#296000FF</Color>
-    <Color x:Key="BackdropGlow1ClearColor">#006000FF</Color>
-    <Color x:Key="BackdropGlow2Color">#29CC00FF</Color>
-    <Color x:Key="BackdropGlow2ClearColor">#00CC00FF</Color>
+    <Color x:Key="BackdropGlow1Color">#29440DA1</Color>
+    <Color x:Key="BackdropGlow1ClearColor">#00440DA1</Color>
+    <Color x:Key="BackdropGlow2Color">#29680091</Color>
+    <Color x:Key="BackdropGlow2ClearColor">#00680091</Color>
     <!-- The accent colours are chosen in the settings: Services\ThemeService replaces all Accent*, Lit* and Backdrop* resources at startup and on every change
-         (derived as OVR Space Control derives them). The values here are only the defaults (Color 1 #6000FF, Color 2 #CC00FF). Use DynamicResource for all of them. -->
+         (derived as OVR Space Control derives them). The values here are only the defaults (Color 1 #3A009C, lifted to #440DA1 because it is very dark; Color 2 #680091). Use DynamicResource for all of them. -->
 
     <SolidColorBrush x:Key="BgBrush" Color="#101116"/>
     <SolidColorBrush x:Key="CardBrush" Color="#1A1C24"/>
@@ -49,13 +49,13 @@
     <SolidColorBrush x:Key="RecBrush" Color="#FF414C"/>
     <SolidColorBrush x:Key="RecTextBrush" Color="#FF8A90"/>
     <SolidColorBrush x:Key="PendingTextBrush" Color="#FFAE5E"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#6000FF"/>
-    <SolidColorBrush x:Key="Accent2Brush" Color="#CC00FF"/>
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#C39EFF"/>
-    <SolidColorBrush x:Key="AccentBrightBrush" Color="#9859FF"/>
-    <SolidColorBrush x:Key="AccentTileBrush" Color="#321F60"/>
-    <SolidColorBrush x:Key="AccentDimBrush" Color="#2F1466"/>
-    <SolidColorBrush x:Key="LitTrackBrush" Color="#3B0561"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#440DA1"/>
+    <SolidColorBrush x:Key="Accent2Brush" Color="#680091"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#B8A3DB"/>
+    <SolidColorBrush x:Key="AccentBrightBrush" Color="#8562C2"/>
+    <SolidColorBrush x:Key="AccentTileBrush" Color="#2C224B"/>
+    <SolidColorBrush x:Key="AccentDimBrush" Color="#27184A"/>
+    <SolidColorBrush x:Key="LitTrackBrush" Color="#24073C"/>
     <SolidColorBrush x:Key="LitTextBrush" Color="#F4F5FA"/>
 
     <!-- Switch parts (OVR GlassSwitch): the knob's shadow is black at 60/255; the sheen is OVR's TopHighlight (white 20 %, fading out over the corner radius) -->
@@ -105,8 +105,8 @@
     <SolidColorBrush x:Key="WarningChipBrush" Color="#26FFD45E"/>
 
     <LinearGradientBrush x:Key="LitBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#701AFF" Offset="0"/>
-        <GradientStop Color="#B800E6" Offset="1"/>
+        <GradientStop Color="#5725AA" Offset="0"/>
+        <GradientStop Color="#5E0082" Offset="1"/>
     </LinearGradientBrush>
 
     <!-- Faint highlight along the top of cards and tiles -->

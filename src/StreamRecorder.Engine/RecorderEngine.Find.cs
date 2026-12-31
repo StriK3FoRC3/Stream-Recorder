@@ -15,6 +15,9 @@ public sealed partial class RecorderEngine
 
     internal const string FoundNote = "Found in the recordings folder";
 
+    /// <summary>The name of a found file that names no DJ.</summary>
+    private const string NoDjName = "Unknown";
+
     private static readonly string[] FindExtensions = [".mkv", ".mp4", ".ts"];
 
     /// <summary>The date and time of the file name pattern, "yyyy-MM-dd HH-mm-ss" (the values are checked afterwards).</summary>
@@ -64,13 +67,14 @@ public sealed partial class RecorderEngine
                 var duration = await MediaDurationAsync(file.File.FullName, ct).ConfigureAwait(false) ?? TimeSpan.Zero;
                 if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
                 var started = LocalToUtc(file.LocalStart);
-                var (channelId, channelName) = ResolveChannel(file.ChannelText, channels);
+                var (channelId, channelName, djUnknown) = ResolveChannel(file.ChannelText, channels);
                 entries.Add(new RecordingEntry
                 {
                     ChannelId = channelId, ChannelName = channelName, FilePath = file.File.FullName, StartedUtc = started,
                     EndedUtc = duration > TimeSpan.Zero ? started + duration : file.File.LastWriteTimeUtc,
                     DurationSeconds = duration.TotalSeconds, SizeBytes = file.File.Length,
                     Format = RecordingFormats.FromPath(file.File.FullName), Status = RecordingStatus.Completed, Note = FoundNote,
+                    Found = true, DjUnknown = djUnknown,
                 });
             }
 
@@ -199,7 +203,7 @@ public sealed partial class RecorderEngine
         }
         var prefix = file.Name[..stamp.Index].TrimEnd();
         if (prefix.EndsWith('-')) prefix = prefix[..^1].TrimEnd();
-        return (start, prefix.Length == 0 ? "Unknown" : prefix);
+        return (start, prefix.Length == 0 ? NoDjName : prefix);
     }
 
     /// <summary>True when another process holds the file open for writing (it would not let us read it).</summary>
@@ -217,10 +221,16 @@ public sealed partial class RecorderEngine
     }
 
     /// <summary>A stream whose name makes this folder name or file name prefix keeps its real name and Id; otherwise the text is the name and the Id is empty.</summary>
-    private static (Guid Id, string Name) ResolveChannel(string text, Channel[] channels)
+    private static (Guid Id, string Name, bool DjUnknown) ResolveChannel(string text, Channel[] channels)
     {
-        var match = channels.FirstOrDefault(c => string.Equals(FileNameBuilder.SanitizeSegment(c.Name), text, StringComparison.OrdinalIgnoreCase));
-        return match == null ? (Guid.Empty, text) : (match.Id, match.Name);
+        var matches = Array.FindAll(channels, c => string.Equals(FileNameBuilder.SanitizeSegment(c.Name), text, StringComparison.OrdinalIgnoreCase));
+        if (matches.Length == 0) return (Guid.Empty, text, false);
+        // A name that names nobody: for the repeat check nobody is known, another stream with that name may be gone. The stream the file is listed
+        // under is found as it always was, by the current links (it keeps its short-recording setting); the mark also knows a name that only said
+        // an older link.
+        var djUnknown = Array.Exists(matches, c => NamesOnlyTheLink(c.Name.Trim(), c));
+        if (matches.Length > 1 && Array.Exists(matches, c => NamesOnlyTheLinkNow(c.Name.Trim(), c))) return (Guid.Empty, matches[0].Name, true);
+        return (matches[0].Id, matches[0].Name, djUnknown);
     }
 
     /// <summary>The local time in a file name as UTC. A time that does not exist (the clock jumped forward) counts one hour later.</summary>

@@ -244,6 +244,59 @@ public class ShortRecordingTests
     }
 
     [Fact]
+    public async Task A_found_file_of_a_stream_without_a_typed_name_keeps_its_switched_off_rule()
+    {
+        const string file = "radio.example.com - 2026-05-06 21-30-15.mkv";
+        var bin = new FakeRecycleBin();
+        await using var kit = KitWith(new() { [file] = 120 }, bin);
+        var stream = kit.Engine.AddChannel("", "https://radio.example.com/alice.ts", true, RecorderChoice.Auto);
+        kit.Engine.UpdateChannel(stream with { RemoveShortOverride = false });
+        var engine = await Reopen(kit);
+        var path = kit.Paths.ToAbsolute($"Recordings/radio.example.com/{file}");
+        Make(kit, $"Recordings/radio.example.com/{file}");
+        File.WriteAllBytes(path, new byte[100 * 1024]);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+        Assert.Equal(1, await engine.FindRecordingsAsync());
+        var added = Assert.Single(engine.Recordings);
+        Assert.Equal(stream.Id, added.ChannelId);
+
+        var found = await engine.FindShortRecordingsAsync();
+        await engine.RemoveShortRecordingsAsync([added.Id]);
+
+        Assert.Empty(found);
+        Assert.Empty(bin.Calls);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task A_found_file_in_the_old_folder_of_two_moved_streams_stays_with_the_first_one()
+    {
+        const string file = "radio.example.com - 2026-05-06 21-30-15.mkv";
+        var bin = new FakeRecycleBin();
+        await using var kit = KitWith(new() { [file] = 120 }, bin);
+        var first = kit.Engine.AddChannel("", "https://radio.example.com/alice.ts", true, RecorderChoice.Auto);
+        var second = kit.Engine.AddChannel("", "https://radio.example.com/bob.ts", true, RecorderChoice.Auto);
+        kit.Engine.UpdateChannel(first with { Url = "https://other.example.net/alice.ts", RemoveShortOverride = false });
+        kit.Engine.UpdateChannel(second with { Url = "https://other.example.net/bob.ts" });
+        var engine = await Reopen(kit);
+        var path = kit.Paths.ToAbsolute($"Recordings/radio.example.com/{file}");
+        Make(kit, $"Recordings/radio.example.com/{file}");
+        File.WriteAllBytes(path, new byte[100 * 1024]);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+        Assert.Equal(1, await engine.FindRecordingsAsync());
+        var added = Assert.Single(engine.Recordings);
+        Assert.Equal(first.Id, added.ChannelId);
+        Assert.True(added.DjUnknown);
+
+        var found = await engine.FindShortRecordingsAsync();
+        await engine.RemoveShortRecordingsAsync([added.Id]);
+
+        Assert.Empty(found);
+        Assert.Empty(bin.Calls);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
     public async Task A_stream_with_its_own_limit_or_switched_off_is_looked_at_by_its_own_rules()
     {
         await using var kit = KitWith(new() { ["a.mkv"] = 400, ["b.mkv"] = 400, ["c.mkv"] = 400 });

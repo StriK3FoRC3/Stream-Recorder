@@ -58,6 +58,11 @@ public sealed partial class RecorderEngine
         }
     }
 
+    private const string CrashedNote = "The app closed or crashed while recording";
+
+    /// <summary>The note while a repair the user asked for is queued or runs.</summary>
+    private const string RepairingNote = "Repairing";
+
     /// <summary>
     /// Spec 6.4: entries left in Recording or Converting become Interrupted when their file is at least 64 KB,
     /// otherwise they are removed (unless their drive is not attached: then they stay as Interrupted, file missing).
@@ -88,8 +93,13 @@ public sealed partial class RecorderEngine
                 else if (file.Exists && file.Length >= MinKeepBytes && entry.Status == RecordingStatus.Converting && entry.EndedUtc != null
                          && string.Equals(file.Extension, RecordingFormats.Extension(entry.Format), StringComparison.OrdinalIgnoreCase))
                 {
-                    // a repair or a silence cut in place that did not finish: the file is replaced in one step, so it is still whole. The note says how it ended.
-                    _history[i] = entry with { Status = RecordingStatus.Completed, SizeBytes = file.Length, BusyText = null };
+                    // a repair or a silence cut in place that did not finish: the file is replaced in one step, so it is still whole. The note says how
+                    // it ended, but not the busy text of a repair by hand: nothing runs any more.
+                    _history[i] = entry with
+                    {
+                        Status = RecordingStatus.Completed, SizeBytes = file.Length, BusyText = null,
+                        Note = entry.Note == RepairingNote ? null : entry.Note,
+                    };
                 }
                 else if (file.Exists && file.Length >= MinKeepBytes)
                 {
@@ -99,7 +109,7 @@ public sealed partial class RecorderEngine
                         Status = RecordingStatus.Interrupted, EndedUtc = ended, SizeBytes = file.Length,
                         DurationSeconds = Math.Max(0, (ended - entry.StartedUtc).TotalSeconds),
                         Format = RecordingFormats.FromPath(entry.FilePath),
-                        Note = "The app closed or crashed while recording",
+                        Note = CrashedNote,
                     };
                     messages.Add((ActivityLevel.Warning, entry.ChannelName,
                         $"A recording was interrupted ({Path.GetFileName(entry.FilePath)}). You can repair it in Recordings."));
@@ -111,7 +121,7 @@ public sealed partial class RecorderEngine
                     {
                         Status = RecordingStatus.Interrupted, EndedUtc = entry.EndedUtc ?? entry.StartedUtc, FileMissing = true,
                         Format = RecordingFormats.FromPath(entry.FilePath),
-                        Note = "The app closed or crashed while recording",
+                        Note = CrashedNote,
                     };
                 }
                 else
@@ -141,17 +151,64 @@ public sealed partial class RecorderEngine
                 removed.Add(entry);
             }
             if (removed.Count > 0) SaveHistory();
+            // a file that stays after all is not a recording that just ended any more: the repeat rule must not take it by itself
+            if (deleteFiles)
+                foreach (var job in RepeatJobs()) job.New.ExceptWith(removed.Select(e => e.Id));
         }
         if (removed.Count == 0) return;
+        if (!deleteFiles) ForgetRepeats([.. removed.Select(e => e.Id)]);
         Fire(RecordingsChanged);
 
         if (!deleteFiles) return;
         Track(Task.Run(() =>
         {
+            var gone = new List<Guid>();   // only these lose their repeat results and keep marks
             foreach (var entry in removed)
-                if (File.Exists(entry.FilePath) && !RecycleBin.Move(entry.FilePath))
-                    AddActivity(ActivityLevel.Warning, entry.ChannelName, $"Could not move {Path.GetFileName(entry.FilePath)} to the Recycle Bin.");
+            {
+                bool moved;
+                try
+                {
+                    StopRepeatRead(entry.FilePath);   // the entry is out of the list: no new read can start
+                    moved = !File.Exists(entry.FilePath) || MoveDeletedFile(entry.FilePath);
+                }
+                catch (Exception ex)   // any doubt: the file stays, and so does its entry
+                {
+                    _log.Warn($"Could not move {Path.GetFileName(entry.FilePath)} to the Recycle Bin: {ex.Message}");
+                    moved = false;
+                }
+                if (moved || !File.Exists(entry.FilePath))
+                {
+                    gone.Add(entry.Id);
+                    continue;
+                }
+                PutBack(entry, gone);   // "No" to Windows' question, or the file is in use
+                Fire(RecordingsChanged);
+                AddActivity(ActivityLevel.Warning, entry.ChannelName, $"Could not move {Path.GetFileName(entry.FilePath)} to the Recycle Bin.");
+            }
+            ForgetRepeats(gone);
         }));
+    }
+
+    /// <summary>"Delete file": moves a file to the Recycle Bin, Windows may ask before it deletes for good. Tests pass a fake.</summary>
+    internal Func<string, bool> MoveDeletedFile { get; set; } = RecycleBin.Move;
+
+    /// <summary>The file of a removed entry is still there: the entry goes back to its place, newest first.</summary>
+    private void PutBack(RecordingEntry entry, List<Guid> gone)
+    {
+        lock (_gate)
+        {
+            // "Find recordings" may have listed the file again meanwhile: the old entry knows more, it takes that place
+            var twins = _history.Where(e => SamePath(e.FilePath, entry.FilePath)).ToList();
+            if (twins.Any(e => e.Status is RecordingStatus.Recording or RecordingStatus.Converting)) return;
+            foreach (var twin in twins)
+            {
+                _history.Remove(twin);
+                gone.Add(twin.Id);
+            }
+            var at = _history.FindIndex(e => e.StartedUtc < entry.StartedUtc);
+            _history.Insert(at < 0 ? _history.Count : at, entry);
+            SaveHistory();
+        }
     }
 
     /// <summary>A repair that is in the queue or running. <paramref name="Automatic"/>: the app started it, the user did not ask.</summary>
@@ -192,7 +249,7 @@ public sealed partial class RecorderEngine
             {
                 _repairs[id] = new RepairState(done, entry.Status, automatic, entry.FilePath, entry.Note);
                 // an automatic repair keeps the note: it says how the recording ended
-                _history[_history.IndexOf(entry)] = entry with { Status = RecordingStatus.Converting, Note = automatic ? entry.Note : "Repairing" };
+                _history[_history.IndexOf(entry)] = entry with { Status = RecordingStatus.Converting, Note = automatic ? entry.Note : RepairingNote };
                 SaveHistory();
             }
         }
@@ -204,7 +261,7 @@ public sealed partial class RecorderEngine
         }
 
         Fire(RecordingsChanged);
-        _post.Enqueue(new PostProcessJob(id, entry.FilePath, RecordingFormats.FromPath(entry.FilePath), Repair: true));
+        EnqueueOnFreeFile(new PostProcessJob(id, entry.FilePath, RecordingFormats.FromPath(entry.FilePath), Repair: true));
         return done.Task;
     }
 
@@ -280,6 +337,7 @@ public sealed partial class RecorderEngine
         var changed = false;
         var relocated = 0;
         var removedCount = 0;
+        HashSet<Guid> remove;
         var sayWholeListGone = false;
         int total;
         lock (_gate)
@@ -324,7 +382,7 @@ public sealed partial class RecorderEngine
             total = finished.Count;
             var wholeListGone = total >= WholeListGoneMin && finished.All(e => e.FileMissing);
             if (wholeListGone) eligible.Clear();
-            var remove = eligible.Where(_missingLastScan.Contains).ToHashSet();
+            remove = eligible.Where(_missingLastScan.Contains).ToHashSet();
             if (remove.Count > 0)
             {
                 removedCount = _history.RemoveAll(e => remove.Contains(e.Id));
@@ -336,6 +394,7 @@ public sealed partial class RecorderEngine
             _wholeListGoneSaid = wholeListGone;
             if (relocated > 0 || removedCount > 0) SaveHistory();
         }
+        ForgetRepeats(remove);
         if (relocated > 0)
             AddActivity(ActivityLevel.Info, null, relocated == 1 ? "Found 1 recording in the new folder" : $"Found {relocated} recordings in the new folder");
         if (removedCount > 0)
@@ -399,8 +458,13 @@ public sealed partial class RecorderEngine
             if (job.Repair && _repairs.Remove(job.RecordingId, out var state)) repair = state;
         }
 
+        // after a crash the noted length is a guess (it holds the time to connect): the repaired file says it better
+        var length = result.Success && repair?.NoteBefore == CrashedNote
+            ? MediaDurationAsync(result.FilePath, CancellationToken.None).GetAwaiter().GetResult()   // on the queue's thread
+            : null;
+
         var updated = Modify(job.RecordingId, entry => job.Repair
-            ? AfterRepair(entry, result, repair)
+            ? AfterRepair(length > TimeSpan.Zero ? entry with { DurationSeconds = length.Value.TotalSeconds } : entry, result, repair)
             : entry with
             {
                 Status = RecordingStatus.Completed, FilePath = result.FilePath, Format = result.Format,
@@ -418,6 +482,7 @@ public sealed partial class RecorderEngine
                 AddActivity(result.AppExit ? ActivityLevel.Info : ActivityLevel.Warning, updated.ChannelName, $"{result.Note} ({name})");
             Fire(RecordingsChanged);
         }
+        ForgetReplacedRepeats(job.RecordingId);
         repair?.Done.TrySetResult();
         OnRecordingFinal(job.RecordingId);
     }
@@ -433,10 +498,11 @@ public sealed partial class RecorderEngine
         var done = entry with { FilePath = result.FilePath, Format = result.Format, SizeBytes = result.SizeBytes };
         if (result.Success)
             return done with { Status = RecordingStatus.Completed, FileMissing = false, Note = automatic ? entry.Note : "Repaired" };
+        // the closing app is not a failed repair, by hand or not: "Repair failed" would keep the next start from trying again
+        if (result.AppExit && repair != null)
+            return done with { Status = repair.Previous, Note = repair.NoteBefore };
         if (!automatic)
             return done with { Status = repair?.Previous ?? RecordingStatus.Interrupted, Note = result.Note };
-        if (result.AppExit)
-            return done with { Status = repair!.Previous, Note = repair.NoteBefore };
         return done with { Status = RecordingStatus.Interrupted, Note = $"{RepairFailedNote}: {result.Reason ?? "unknown error"}" };
     }
 
@@ -474,7 +540,7 @@ public sealed partial class RecorderEngine
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate) _cuts[entry.Id] = new CutState(done, previous ?? entry.Status, entry.Note, manual);
-        _post.Enqueue(new PostProcessJob(entry.Id, entry.FilePath, target, Silence: SilenceCutOptions.From(Settings), Convert: convert));
+        EnqueueOnFreeFile(new PostProcessJob(entry.Id, entry.FilePath, target, Silence: SilenceCutOptions.From(Settings), Convert: convert));
         return done.Task;
     }
 
@@ -529,8 +595,11 @@ public sealed partial class RecorderEngine
             {
                 FilePath = result.FilePath, Format = result.Format, SizeBytes = result.SizeBytes,
                 Status = state?.Previous ?? RecordingStatus.Completed, Note = state != null ? state.NoteBefore : e.Note, BusyText = null,
+                // the cut that stays done has made it shorter: the repeat check compares its fingerprint with this length
+                DurationSeconds = cut is { Kind: SilenceCutKind.Cut } ? cut.NewDurationSeconds : e.DurationSeconds,
             });
             Fire(RecordingsChanged);
+            ForgetReplacedRepeats(job.RecordingId);
             state?.Done.TrySetResult();
             return;
         }
@@ -547,6 +616,7 @@ public sealed partial class RecorderEngine
         if (result.Success && cut is { Kind: SilenceCutKind.Silent })
         {
             FinishSilentRecording(before, result, job.Silence!.TrashSilent, name);
+            ForgetReplacedRepeats(job.RecordingId);
             state?.Done.TrySetResult();
             return;
         }
@@ -582,6 +652,7 @@ public sealed partial class RecorderEngine
                 AddActivity(ActivityLevel.Warning, updated.ChannelName, $"{result.Note} ({name})");
             Fire(RecordingsChanged);
         }
+        ForgetReplacedRepeats(job.RecordingId);
         state?.Done.TrySetResult();
     }
 
@@ -598,6 +669,7 @@ public sealed partial class RecorderEngine
             RecycleOutcome outcome;
             try
             {
+                StopRepeatRead(result.FilePath);   // none should run (the entry is still busy); the file must be free
                 outcome = _recycle.MoveToBin(result.FilePath);
             }
             catch (Exception ex)   // any doubt: the file stays
@@ -612,6 +684,7 @@ public sealed partial class RecorderEngine
                     _history.RemoveAll(e => e.Id == id);
                     SaveHistory();
                 }
+                ForgetRepeats([id]);
                 AddActivity(ActivityLevel.Info, before.ChannelName, $"{name}: silent from start to end, moved to the Recycle Bin ({Display.Size(result.SizeBytes)})");
                 Fire(RecordingsChanged);
                 return;

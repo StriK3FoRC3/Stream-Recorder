@@ -121,6 +121,7 @@ public sealed partial class StreamRowViewModel : ObservableObject, ICardPiece
             ChannelState.Recording => ("REC " + Format.Duration(r?.Duration ?? TimeSpan.Zero), ChipKind.Rec, true, true),
             ChannelState.Stopping => ("Stopping…", ChipKind.Pending, false, true),
             ChannelState.Error => (ShortError(s.Detail), ChipKind.Warning, false, false),
+            ChannelState.Unknown when !s.IsChecking && s.Detail == ChannelStatus.NotCheckedDetail => ("Not checked", ChipKind.Neutral, false, true),
             _ => ("Checking…", ChipKind.Pending, false, true),
         };
 
@@ -136,8 +137,9 @@ public sealed partial class StreamRowViewModel : ObservableObject, ICardPiece
         var tip = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(s.Detail)) tip.AppendLine(s.Detail);
         tip.Append(s.IsChecking ? "Checking now…"
-            : s.LastCheckedUtc is { } t ? "Last check: " + t.ToLocalTime().ToString("HH:mm:ss") : "Not checked yet");
-        ChipTooltip = tip.ToString();
+            : s.LastCheckedUtc is { } t ? "Last check: " + t.ToLocalTime().ToString("HH:mm:ss")
+            : s.Detail == ChannelStatus.NotCheckedDetail ? "" : "Not checked yet");
+        ChipTooltip = tip.ToString().TrimEnd();
 
         RefreshSubText();
         return Section != oldSection;

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using StreamRecorder.Core;
 using StreamRecorder.Engine;
 
@@ -51,6 +52,33 @@ public class LinkParserTests
     public void Removes_trailing_separators_from_the_name(string line, string name) =>
         Assert.Equal(name, Assert.Single(LinkParser.Parse(line).Links).Name);
 
+    [Theory]
+    [InlineData("DJ <https://twitch.tv/name>")]
+    [InlineData("DJ https://twitch.tv/name,")]
+    [InlineData("DJ (https://twitch.tv/name)")]
+    [InlineData("DJ [https://twitch.tv/name].")]
+    [InlineData("DJ \"https://twitch.tv/name\";")]
+    public void Punctuation_around_a_link_is_not_part_of_it(string line)
+    {
+        var link = Assert.Single(LinkParser.Parse(line).Links);
+        Assert.Equal("https://twitch.tv/name", link.Url);
+        Assert.StartsWith("DJ", link.Name);
+    }
+
+    [Theory]
+    [InlineData("DJ <https://twitch.tv/name>")]
+    [InlineData("DJ (https://twitch.tv/name)")]
+    [InlineData("DJ [https://twitch.tv/name]")]
+    public void The_opening_bracket_is_not_part_of_the_name(string line) =>
+        Assert.Equal("DJ", Assert.Single(LinkParser.Parse(line).Links).Name);
+
+    [Theory]
+    [InlineData("https://x.example/set_(1).ts")]
+    [InlineData("https://x.example/set(1)")]
+    [InlineData("https://x.example/a.ts?id=[2]")]
+    public void A_bracket_that_opens_inside_the_link_stays(string url) =>
+        Assert.Equal(url, Assert.Single(LinkParser.Parse($"DJ ({url})").Links).Url);
+
     [Fact]
     public void Derives_a_name_when_there_is_none()
     {
@@ -92,6 +120,42 @@ public class LinkParserTests
         Assert.Empty(result.Links);
         Assert.Equal(2, result.Rejected.Count);
         Assert.DoesNotContain("pw@", result.Rejected[1]);
+    }
+
+    [Theory]
+    [InlineData("Foo\tftp://user:pw@x.example/a", "Foo\tftp://***@x.example/a")]   // a link type that is not supported
+    [InlineData("Foo\trtsp://user:my pw@x.example/a", "Foo\trtsp://***@x.example/a")]   // refused because of the space
+    [InlineData("ftp://my user:pw@x.example/a", "ftp://***@x.example/a")]
+    [InlineData("Foo\thttp://user:p/w@x.example/a", "Foo\thttp://***@x.example/a")]
+    public void A_refused_line_shows_no_credentials(string line, string shown)
+    {
+        var result = LinkParser.Parse(line);
+        Assert.Empty(result.Links);
+        Assert.Equal([shown], result.Rejected);
+    }
+
+    [Theory]
+    [InlineData("ftp://user:pw@old.example https://new.example/a.ts", "ftp://***@old.example")]
+    [InlineData("Moonwave ftp://user:my pw@old.example - https://new.example/a.ts", "Moonwave ftp://***@old.example")]   // a space in the password
+    [InlineData("captain bass @ home https://new.example/a.ts", "captain bass @ home")]   // no link: the name stays as typed
+    public void The_name_holds_no_credentials_of_another_link(string line, string name)
+    {
+        var link = Assert.Single(LinkParser.Parse(line).Links);
+        Assert.Equal(new ParsedLink(name, "https://new.example/a.ts"), link);
+    }
+
+    [Theory]
+    [InlineData(1, 1_000_000)]
+    [InlineData(500, 1900)]   // under the length limit of a link, many lines
+    public void Long_lines_of_brackets_are_read_quickly(int lines, int brackets)
+    {
+        var text = string.Join('\n', Enumerable.Repeat("http://a" + new string(')', brackets), lines));
+        var watch = Stopwatch.StartNew();
+
+        var result = LinkParser.Parse(text);
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");   // far under a second; without the length limit the time grows with the square
+        Assert.Equal(lines, result.Links.Count + result.Duplicates + result.Rejected.Count);
     }
 
     [Fact]

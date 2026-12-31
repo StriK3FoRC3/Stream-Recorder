@@ -25,9 +25,18 @@
             </Style.Triggers>
         </Style>
 
+        <!-- no channel, no tooltip: an empty one would show as an empty box -->
+        <Style x:Key="ChannelText" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Channel}" Value=""><Setter Property="ToolTipService.IsEnabled" Value="False"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- the whole message is shown: it wraps and the row grows. The margin gives wrapped rows some air; one line stays 32 high -->
         <Style x:Key="MessageText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,6"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Level}" Value="{x:Static core:ActivityLevel.Error}"><Setter Property="Foreground" Value="{StaticResource RecTextBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Level}" Value="{x:Static core:ActivityLevel.Warning}"><Setter Property="Foreground" Value="{StaticResource WarningBrush}"/></DataTrigger>
@@ -35,7 +44,7 @@
         </Style>
 
         <DataTemplate x:Key="ActivityRowTemplate" DataType="{x:Type vm:ActivityRow}">
-            <Grid Height="32">
+            <Grid MinHeight="32">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="76"/>
                     <ColumnDefinition Width="22"/>
@@ -45,8 +54,8 @@
                 <TextBlock Text="{Binding Time}" ToolTip="{Binding TimeTooltip}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
                 <Ellipse Grid.Column="1" Style="{StaticResource LevelDot}" HorizontalAlignment="Left"/>
                 <TextBlock Grid.Column="2" Text="{Binding Channel}" Foreground="{DynamicResource AccentSoftBrush}" FontSize="{StaticResource FontSecondary}" FontWeight="SemiBold"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                <TextBlock Grid.Column="3" Text="{Binding Message}" ToolTip="{Binding Message}" Style="{StaticResource MessageText}"/>
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip="{Binding Channel}" Style="{StaticResource ChannelText}"/>
+                <TextBlock Grid.Column="3" Text="{Binding Message}" Style="{StaticResource MessageText}"/>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>

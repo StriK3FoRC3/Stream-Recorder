@@ -50,7 +50,7 @@ public class JsonStoreTests
 
         Assert.Equal(OutputFormat.Ts, loaded.Format);
         Assert.Equal(30, loaded.DirectCheckSeconds);
-        Assert.Equal(60, loaded.PageCheckSeconds);
+        Assert.Equal(120, loaded.PageCheckSeconds);
         Assert.True(loaded.CloseToTray);
     }
 
@@ -144,6 +144,157 @@ public class JsonStoreTests
 
         Assert.Equal(3, store.Load().Count);
         Assert.Single(Directory.GetFiles(dir.Path));
+    }
+
+    [Fact]
+    public void A_file_held_by_another_program_is_not_written_over()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("history.json");
+        File.WriteAllText(path, "[1,2,3]");
+        var log = new List<string>();
+        var store = new JsonStore<List<int>>(path, () => [], log.Add, TimeSpan.FromMinutes(5));
+
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Empty(store.Load());
+        store.Save([9]);
+        store.SaveDebounced([9]);
+        store.Flush();
+        store.Dispose();
+
+        Assert.True(store.Held);
+        Assert.False(store.AccessDenied);
+        Assert.False(store.Unreadable);   // held is not damaged
+        Assert.Equal("[1,2,3]", File.ReadAllText(path));
+        Assert.Equal([path], Directory.GetFiles(dir.Path));
+        Assert.Single(log);
+    }
+
+    [Fact]
+    public async Task A_file_that_is_free_again_soon_is_read()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("history.json");
+        File.WriteAllText(path, "[1,2,3]");
+        using var store = new JsonStore<List<int>>(path, () => []);
+        var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = new Thread(() => { Thread.Sleep(150); held.Dispose(); });
+
+        release.Start();
+        var loaded = await Task.Run(() => store.Load());
+        release.Join();
+
+        Assert.Equal([1, 2, 3], loaded);
+        Assert.False(store.Held);
+    }
+
+    [Fact]
+    public async Task Held_data_files_are_kept_and_said_once_each()
+    {
+        await using var kit = new EngineKit();
+        await kit.Engine.DisposeAsync();
+        var files = new[] { "settings.json", "channels.json", "history.json" };
+        var texts = new[] { """{ "DirectCheckSeconds": 42 }""", """{ "Channels": [] }""", """{ "Recordings": [] }""" };
+        // not held itself, but its recordings are not listed without the history: it must stay too
+        var marks = $$"""{ "Recordings": [ { "Id": "{{Guid.NewGuid()}}", "Keep": true } ] }""";
+        File.WriteAllText(Path.Combine(kit.Paths.Data, "repeats.json"), marks);
+        var held = new List<FileStream>();
+        for (var i = 0; i < files.Length; i++)
+        {
+            var path = Path.Combine(kit.Paths.Data, files[i]);
+            File.WriteAllText(path, texts[i]);
+            held.Add(new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+        }
+
+        var engine = kit.Create();
+        held.ForEach(stream => stream.Dispose());
+        await engine.StartAsync();   // saves the settings
+        engine.AddChannel("Moonwave", "https://x.example/a.ts", false, RecorderChoice.Auto);
+        await engine.DisposeAsync();
+
+        Assert.Equal(files.Select(f => $"Could not read {f}. Another program is using it. Changes are not saved until you restart the app."),
+            engine.Activity.Where(a => a.Message.StartsWith("Could not read")).Select(a => a.Message));
+        Assert.Equal(texts, files.Select(kit.Read));
+        Assert.Equal(marks, kit.Read("repeats.json"));
+    }
+
+    [Fact]
+    public void A_value_that_could_not_be_written_is_still_there_for_the_next_flush()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("settings.json");
+        using var store = new JsonStore<List<int>>(path, () => [], debounce: TimeSpan.FromMinutes(5));
+        store.SaveDebounced([7]);
+
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))   // blocks the temp file
+            Assert.ThrowsAny<IOException>(store.Flush);
+        store.Flush();
+
+        Assert.Equal([7], store.Load());
+    }
+
+    [Fact]
+    public void A_value_that_Save_could_not_write_is_still_there_for_the_next_flush()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("channels.json");
+        using var store = new JsonStore<List<int>>(path, () => [], debounce: TimeSpan.FromMinutes(5));
+        store.SaveDebounced([1]);
+
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))   // blocks the temp file
+            Assert.ThrowsAny<IOException>(() => store.Save([7]));   // the caller is still told
+        store.Flush();
+
+        Assert.Equal([7], store.Load());   // the new value, not the older one that waited
+    }
+
+    [Fact]
+    public async Task A_failed_immediate_save_is_tried_again_by_itself()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("channels.json");
+        using var store = new JsonStore<List<int>>(path, () => [], debounce: TimeSpan.FromMilliseconds(50));
+
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => store.Save([7]));
+
+        await WaitFor(() => File.Exists(path), 20);
+        Assert.Equal([7], store.Load());
+    }
+
+    [Fact]
+    public async Task A_failed_immediate_save_is_not_tried_again_after_dispose()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("channels.json");
+        var store = new JsonStore<List<int>>(path, () => [], debounce: TimeSpan.FromMilliseconds(50));
+
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            Assert.ThrowsAny<IOException>(() => store.Save([7]));
+            store.Dispose();
+        }
+        await Task.Delay(500);
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task A_failed_delayed_save_is_tried_again()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("settings.json");
+        var log = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var store = new JsonStore<List<int>>(path, () => [], log.Enqueue, TimeSpan.FromMilliseconds(50));
+
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            store.SaveDebounced([7]);
+            await WaitFor(() => !log.IsEmpty);
+        }
+
+        await WaitFor(() => File.Exists(path), 20);
+        Assert.Equal([7], store.Load());
     }
 
     internal static async Task WaitFor(Func<bool> condition, int seconds = 5)

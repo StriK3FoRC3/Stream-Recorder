@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using StreamRecorder.Core;
 using StreamRecorder.Engine;
 
@@ -107,6 +108,42 @@ public class RecorderTests
         var result = await recorder.Completion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(SessionEnd.Failed, result.End);
         Assert.False(string.IsNullOrWhiteSpace(result.LastError));
+    }
+
+    /// <summary>A recorder that goes by the clock, like streamlink: its "output" grows for half a second and then stops.</summary>
+    private sealed class StallingSession(RecordingRequest request, RecorderTimeouts timeouts, ChildProcessJob job)
+        : ProcessSession(Path.Combine(System.Environment.SystemDirectory, "PING.EXE"), request, timeouts, job, _ => { })
+    {
+        private readonly Stopwatch _since = Stopwatch.StartNew();
+
+        protected override string ToolName => "ping";
+        protected override IEnumerable<string> Arguments => ["-n", "60", "127.0.0.1"];
+        protected override long ReadBytes() => 1 + Math.Min(_since.ElapsedMilliseconds, 500);
+        protected override void OnLine(string line, bool isError) { }
+
+        protected override async Task RequestStopAsync(TimeSpan wait)
+        {
+            Kill();
+            await WaitForExitAsync(wait);
+        }
+    }
+
+    [Fact]
+    public async Task A_stall_at_the_end_is_not_in_the_length_of_the_data()
+    {
+        using var kit = new RecorderKit();
+        using var log = kit.Log.OpenRecording("x");
+        var request = new RecordingRequest(Guid.NewGuid(), "https://twitch.tv/x", SourceKind.Page, kit.Dir.Combine("a.ts"), OutputFormat.Ts,
+            DateTime.UtcNow, log);
+        var timeouts = kit.Timeouts with { Stall = TimeSpan.FromSeconds(2), Tick = TimeSpan.FromMilliseconds(50) };
+        using var session = new StallingSession(request, timeouts, kit.Job);
+
+        session.Start();
+        var result = await session.Completion.WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(SessionEnd.Stalled, result.End);
+        Assert.True(result.Duration >= TimeSpan.FromSeconds(2), $"{result.Duration}");
+        Assert.InRange(result.DataDuration!.Value, TimeSpan.Zero, TimeSpan.FromSeconds(1.5));
     }
 
     [Fact]

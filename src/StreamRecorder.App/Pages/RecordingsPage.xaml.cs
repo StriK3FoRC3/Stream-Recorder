@@ -73,6 +73,16 @@ public partial class RecordingsPage : UserControl
         menu.IsOpen = true;
     }
 
+    // Right-click and the menu key. What More_Click set stays on the shared menu as local values, so WPF would keep
+    // using that button's row: point the menu at the row that was asked for.
+    private void List_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source || ItemsControl.ContainerFromElement(List, source) is not UIElement row) return;
+        var menu = (ContextMenu)Resources["RowMenu"];
+        menu.PlacementTarget = row;
+        menu.ClearValue(ContextMenu.PlacementProperty);
+    }
+
     // The menu is shared by all rows. Its target (the More button or the row) carries the row as DataContext.
     private static RecordingRowViewModel? RowOf(object sender) =>
         ((ItemsControl.ItemsControlFromItemContainer((MenuItem)sender) as ContextMenu)?.PlacementTarget as FrameworkElement)?.DataContext as RecordingRowViewModel;

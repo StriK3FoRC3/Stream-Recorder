@@ -53,6 +53,19 @@ public sealed class AppPathsTests : IDisposable
     }
 
     [Fact]
+    public void AppInADriveRoot_StoresPathsInsideItRelative()
+    {
+        var root = Path.GetPathRoot(Path.GetTempPath())!;   // e.g. a USB stick: the drive letter can change
+        var paths = new AppPaths(root);
+        var inside = Path.Combine(root, "Recordings", "DJ", "a.mkv");
+
+        var stored = paths.ToStored(inside);
+
+        Assert.Equal(Path.Combine("Recordings", "DJ", "a.mkv"), stored);
+        Assert.Equal(inside, paths.ToAbsolute(stored));
+    }
+
+    [Fact]
     public void EnsureCreated_MakesFoldersAndIsWritable()
     {
         var paths = new AppPaths(_root);
