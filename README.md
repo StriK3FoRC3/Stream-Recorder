@@ -36,7 +36,7 @@ Nothing else has to be installed.
 
 ## How do I install it?
 
-1. Go to the [download page](https://github.com/StriK3FoRC3/Stream-Recorder/releases) and download the file `Stream-Recorder-v0.2.0-Portable-win-x64.zip`.
+1. Go to the [download page](https://github.com/StriK3FoRC3/Stream-Recorder/releases) and download the file `Stream-Recorder-v0.2.1-Portable-win-x64.zip`.
 2. Right-click the file and choose **Extract All**. Pick a normal folder, for example in Documents.
 3. Open the new folder and double-click **StreamRecorder**.
 

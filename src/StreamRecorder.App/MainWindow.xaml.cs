@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using StreamRecorder.App.Controls;
 using StreamRecorder.App.Pages;
 using StreamRecorder.App.Services;
 using StreamRecorder.App.ViewModels;
@@ -60,7 +61,9 @@ public partial class MainWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             NativeWindow.UseRoundedCorners(hwnd);
-            NativeWindow.FitMaximizedToWorkArea(HwndSource.FromHwnd(hwnd));
+            var source = HwndSource.FromHwnd(hwnd);
+            NativeWindow.FitMaximizedToWorkArea(source);
+            NativeWindow.OnFramePress(source, () => TextFields.LeaveFieldIn(this));
         };
         StateChanged += OnStateChanged;
         Closed += (_, _) =>

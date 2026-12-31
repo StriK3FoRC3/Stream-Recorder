@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 - The finished app is in `dist\StreamRecorder`.
-- Every run counts the dev number up (`V0.2.0-dev V1`, `-dev V2`, ...). `build.ps1 -Final` builds without the dev label.
+- Every run counts the dev number up (`V0.2.1-dev V1`, `-dev V2`, ...). `build.ps1 -Final` builds without the dev label.
 - Rebuilding never touches `data`, `logs` or `Recordings` in that folder.
 
 `dotnet test` runs the tests. Some of them need the `tools` folder and are skipped without it.

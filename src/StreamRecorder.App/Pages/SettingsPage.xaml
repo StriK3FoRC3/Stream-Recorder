@@ -228,7 +228,7 @@
                                 </Slider>
                             </c:SettingRow>
                             <c:SettingRow Label="Hex">
-                                <TextBox Style="{StaticResource HexChip}" Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Width="110" Height="32" MinHeight="32" MaxLength="7"
+                                <TextBox Style="{StaticResource HexChip}" Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Width="110" Height="32" MinHeight="32" MaxLength="9" LostKeyboardFocus="HexBox_LostKeyboardFocus"
                                          AutomationProperties.Name="Accent color hex"/>
                             </c:SettingRow>
                             <c:SettingRow Label="Preview">

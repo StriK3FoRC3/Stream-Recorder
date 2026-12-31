@@ -197,8 +197,10 @@
         </Setter>
     </Style>
 
-    <!-- Text box and search box -->
+    <!-- Text box and search box. Every box (chip, search and stepper are based on this style) has the same right-click menu. -->
+    <c:TextMenu x:Key="TextMenu"/>
     <Style TargetType="TextBox">
+        <Setter Property="ContextMenu" Value="{StaticResource TextMenu}"/>
         <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
         <Setter Property="Background" Value="{StaticResource PillBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource AccentSoftBrush}"/>
@@ -260,6 +262,7 @@
     </Style>
     <Style x:Key="SearchBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Padding" Value="38,0,14,0"/>
+        <Setter Property="c:TextFields.EscapeClears" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">

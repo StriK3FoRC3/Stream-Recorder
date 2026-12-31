@@ -213,6 +213,15 @@
                                 <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Info">
                                     <c:Icon Data="{StaticResource IconInfo}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Info">
+                                    <c:Icon Data="{StaticResource IconUndo}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Info">
+                                    <c:Icon Data="{StaticResource IconPaste}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource TileBrush}" Margin="0,0,6,6" ToolTip="Info">
+                                    <c:Icon Data="{StaticResource IconSelectAll}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
                         </WrapPanel>
                     </c:Card>
                 </StackPanel>

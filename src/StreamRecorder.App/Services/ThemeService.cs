@@ -33,6 +33,9 @@ public static class ThemeService
     private const int LitContrastSteps = 8;
     private const double LitLabelKeepContrast = 3.0;
     private const double LabelContrastMin = 4.5;
+    // Not in OVR: lit faces are built from the accents made a quarter darker, so the text on them is easy to read.
+    // Only the lit colours use it; glow, borders and the soft accent keep the full accent.
+    private const double LitDarken = 0.25;
 
     private static string? _appliedKey;
 
@@ -110,7 +113,7 @@ public static class ThemeService
     {
         var accent = Lifted(color1);
         var accent2 = Lifted(color2);
-        var (litStart, litEnd, litText) = LitColors(accent, accent2);
+        var (litStart, litEnd, litText) = LitColors(Blend(accent, Colors.Black, LitDarken), Blend(accent2, Colors.Black, LitDarken));
         var litMid = Blend(litStart, litEnd, 0.5);
         var litTrack = Blend(litMid, Colors.Black, 0.6);   // OVR LitTrack: the middle of the lit colours, 60 % toward black
         return new AccentPalette(

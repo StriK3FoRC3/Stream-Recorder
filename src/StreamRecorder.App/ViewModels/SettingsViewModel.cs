@@ -178,7 +178,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnAccentHexChanged(string value)
     {
         if (_syncingAccent || _loading) return;
-        if (TypedHex(value) is not { } hex) return;   // still being typed
+        if (TypedText.Hex(value) is not { } hex) return;   // still being typed
         var color = ThemeService.ParseHex(hex)!.Value;
         ShowAccent(color, keepHex: true);
         SetEditedAccent(hex);
@@ -186,11 +186,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     private static byte ToByte(double value) => (byte)Math.Clamp(Math.Round(value), 0, 255);
 
-    /// <summary>"#RRGGBB" from what was typed (the # may be left out); null when it is not a full colour yet.</summary>
-    private static string? TypedHex(string? text)
+    /// <summary>The hex box was left: it shows the applied colour as "#RRGGBB" again.</summary>
+    public void ShowAppliedHex()
     {
-        var trimmed = (text ?? "").Trim();
-        return AppSettings.NormalizeHex(trimmed.StartsWith('#') ? trimmed : "#" + trimmed);
+        var was = _syncingAccent;
+        _syncingAccent = true;
+        AccentHex = ThemeService.ToHex(Color.FromRgb(ToByte(AccentRed), ToByte(AccentGreen), ToByte(AccentBlue)));
+        _syncingAccent = was;
     }
 
     private static Color ColorOf(string? hex) =>
@@ -211,7 +213,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AccentGreen = color.G;
         AccentBlue = color.B;
         var hex = ThemeService.ToHex(color);
-        if (!keepHex && TypedHex(AccentHex) != hex) AccentHex = hex;
+        if (!keepHex && TypedText.Hex(AccentHex) != hex) AccentHex = hex;
         _syncingAccent = was;
     }
 

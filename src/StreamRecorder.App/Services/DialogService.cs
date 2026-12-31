@@ -55,7 +55,10 @@ public sealed class DialogService(Panel host)
         scroller.PreviewMouseWheel += (_, e) =>
         {
             for (var d = e.OriginalSource as DependencyObject; d is not null && !ReferenceEquals(d, scroller); d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            {
                 if (d is ScrollViewer { ScrollableHeight: > 0 }) return;
+                if (d is Controls.Stepper { IsEditing: true }) return;   // the wheel steps a number that is being typed
+            }
             scroller.ScrollToVerticalOffset(scroller.VerticalOffset - e.Delta);
             e.Handled = true;
         };
@@ -68,7 +71,8 @@ public sealed class DialogService(Panel host)
         content.Children.Add(scroller);
 
         var card = MakeCard(content, new Thickness(22, 20, 22, 20), width);
-        var layer = new Grid { Background = (Brush)Application.Current.FindResource("DimBrush"), Opacity = 0, Focusable = true };
+        var layer = new Grid { Background = (Brush)Application.Current.FindResource("DimBrush"), Opacity = 0, Focusable = true, FocusVisualStyle = null };
+        Controls.TextFields.SetIsFocusHolder(layer, true);   // a field in the dialog gives its focus back to the dialog
         // A click on the backdrop or an empty spot takes the focus into the dialog, so Esc keeps working.
         layer.PreviewMouseDown += (_, _) => { if (!layer.IsKeyboardFocusWithin) layer.Focus(); };
         layer.Children.Add(card);
@@ -80,6 +84,9 @@ public sealed class DialogService(Panel host)
             if (e.Key == Key.Escape) { handle.Close(); e.Handled = true; }
             else if (e.Key == Key.Enter && handle.Accept is { } accept && Keyboard.FocusedElement is not (ButtonBase or TextBox { AcceptsReturn: true }))
             {
+                // this runs before the box sees the key: take over a number that is still being typed
+                if (Keyboard.FocusedElement is DependencyObject focused && Controls.TextFields.FindUp(focused, d => d is Controls.Stepper) is Controls.Stepper stepper)
+                    stepper.CommitEdit();
                 accept();
                 e.Handled = true;
             }

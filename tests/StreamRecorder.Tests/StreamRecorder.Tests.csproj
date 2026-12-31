@@ -20,6 +20,7 @@
     <Compile Include="..\..\src\StreamRecorder.App\Services\AppVersion.cs" Link="Support\AppVersion.cs" />
     <Compile Include="..\..\src\StreamRecorder.App\Services\PictureStore.cs" Link="Support\PictureStore.cs" />
     <Compile Include="..\..\src\StreamRecorder.App\Controls\PatternSeed.cs" Link="Support\PatternSeed.cs" />
+    <Compile Include="..\..\src\StreamRecorder.App\Controls\TypedText.cs" Link="Support\TypedText.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />

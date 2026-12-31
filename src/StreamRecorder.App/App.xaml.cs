@@ -42,6 +42,7 @@ public partial class App : Application
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         // Toggles and tab pills answer to Enter as well as Space.
         EventManager.RegisterClassHandler(typeof(ToggleButton), Keyboard.KeyDownEvent, new KeyEventHandler(OnToggleKeyDown));
+        TextFields.Register();   // leaving a field, Enter, Esc, right click
         base.OnStartup(e);
         // The app ends only through the exit flow (or a failed start), never because a window closed.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;

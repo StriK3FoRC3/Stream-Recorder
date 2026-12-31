@@ -15,10 +15,10 @@
     <Color x:Key="RecColor">#FF414C</Color>
     <Color x:Key="AccentColor">#440DA1</Color>
     <Color x:Key="Accent2Color">#680091</Color>
-    <Color x:Key="LitStartColor">#5725AA</Color>
-    <Color x:Key="LitEndColor">#5E0082</Color>
-    <Color x:Key="LitMidColor">#5A1296</Color>
-    <Color x:Key="LitTrackColor">#24073C</Color>
+    <Color x:Key="LitStartColor">#472286</Color>
+    <Color x:Key="LitEndColor">#460062</Color>
+    <Color x:Key="LitMidColor">#461174</Color>
+    <Color x:Key="LitTrackColor">#1C072E</Color>
     <Color x:Key="LitTextColor">#F4F5FA</Color>
     <Color x:Key="BackdropGlow1Color">#29440DA1</Color>
     <Color x:Key="BackdropGlow1ClearColor">#00440DA1</Color>
@@ -55,7 +55,7 @@
     <SolidColorBrush x:Key="AccentBrightBrush" Color="#8562C2"/>
     <SolidColorBrush x:Key="AccentTileBrush" Color="#2C224B"/>
     <SolidColorBrush x:Key="AccentDimBrush" Color="#27184A"/>
-    <SolidColorBrush x:Key="LitTrackBrush" Color="#24073C"/>
+    <SolidColorBrush x:Key="LitTrackBrush" Color="#1C072E"/>
     <SolidColorBrush x:Key="LitTextBrush" Color="#F4F5FA"/>
 
     <!-- Switch parts (OVR GlassSwitch): the knob's shadow is black at 60/255; the sheen is OVR's TopHighlight (white 20 %, fading out over the corner radius) -->
@@ -105,8 +105,8 @@
     <SolidColorBrush x:Key="WarningChipBrush" Color="#26FFD45E"/>
 
     <LinearGradientBrush x:Key="LitBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#5725AA" Offset="0"/>
-        <GradientStop Color="#5E0082" Offset="1"/>
+        <GradientStop Color="#472286" Offset="0"/>
+        <GradientStop Color="#460062" Offset="1"/>
     </LinearGradientBrush>
 
     <!-- Faint highlight along the top of cards and tiles -->

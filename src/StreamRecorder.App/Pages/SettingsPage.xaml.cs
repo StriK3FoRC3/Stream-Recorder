@@ -1,7 +1,9 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
+using StreamRecorder.App.Controls;
 using StreamRecorder.App.Services;
 using StreamRecorder.App.ViewModels;
 
@@ -43,6 +45,11 @@ public partial class SettingsPage : UserControl, IShotPage
         UpdateLayout();
         SilenceCard.BringIntoView();
         UpdateLayout();
+    }
+
+    private void HexBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (TextFields.IsRealLeave(e.NewFocus)) _vm.ShowAppliedHex();
     }
 
     private async void ChangeFolder_Click(object sender, RoutedEventArgs e)

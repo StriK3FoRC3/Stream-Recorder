@@ -7,7 +7,7 @@
         Width="1120" Height="740" MinWidth="940" MinHeight="620"
         WindowStyle="None" ResizeMode="CanResize" Background="{StaticResource BgBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="{StaticResource FontControl}" Foreground="{StaticResource TextBrush}"
-        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display" AllowDrop="True">
+        FocusVisualStyle="{x:Null}" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display" AllowDrop="True">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>

@@ -7,6 +7,9 @@ namespace StreamRecorder.App.Services;
 internal static class NativeWindow
 {
     private const int WmGetMinMaxInfo = 0x0024;
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int WmNcRButtonDown = 0x00A4;
+    private const int WmNcMButtonDown = 0x00A7;
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwcpRound = 2;
     private const int MonitorDefaultToNearest = 2;
@@ -38,6 +41,19 @@ internal static class NativeWindow
                 mmi.MaxSize = new Point { X = info.Work.Right - info.Work.Left, Y = info.Work.Bottom - info.Work.Top };
                 Marshal.StructureToPtr(mmi, lParam, true);
             }
+            return IntPtr.Zero;
+        });
+    }
+
+    /// <summary>
+    /// Calls <paramref name="pressed"/> for a mouse press on the frame (title band, resize edges). WPF raises no mouse event
+    /// for those. The message is left alone, so dragging, maximising and the system menu work as before.
+    /// </summary>
+    public static void OnFramePress(HwndSource source, Action pressed)
+    {
+        source.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+        {
+            if (msg is WmNcLButtonDown or WmNcRButtonDown or WmNcMButtonDown) pressed();
             return IntPtr.Zero;
         });
     }

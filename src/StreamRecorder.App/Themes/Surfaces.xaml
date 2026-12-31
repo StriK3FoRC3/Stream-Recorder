@@ -149,6 +149,34 @@
     </Style>
 
     <!-- Stepper -->
+    <!-- The number between the buttons: looks like plain value text until it has the focus, then sits on a small inset. -->
+    <Style x:Key="StepperEdit" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentSoftBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="68"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="MaxLength" Value="10"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Inset" Background="{StaticResource BgBrush}" CornerRadius="8" Margin="2,5" Visibility="Hidden"/>
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Inset" Property="Visibility" Value="Visible"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style TargetType="c:Stepper">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Template">
@@ -166,7 +194,8 @@
                                 <Path Data="M0,0 H8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RepeatButton}}" StrokeThickness="1.75"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" SnapsToDevicePixels="False"/>
                             </RepeatButton>
-                            <TextBlock x:Name="Value" Text="{TemplateBinding DisplayText}" Style="{StaticResource ValueText}" MinWidth="68" TextAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBox x:Name="PART_Edit" Style="{StaticResource StepperEdit}"
+                                     AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}"/>
                             <RepeatButton x:Name="PART_Plus" Style="{StaticResource StepperButton}" IsEnabled="{TemplateBinding CanIncrease}"
                                           AutomationProperties.Name="Increase" ToolTip="Increase">
                                 <Path Data="M0,4 H8 M4,0 V8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RepeatButton}}" StrokeThickness="1.75"
@@ -175,7 +204,7 @@
                         </StackPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Value" Property="Foreground" Value="{StaticResource FaintBrush}"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PART_Edit" Property="Foreground" Value="{StaticResource FaintBrush}"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
